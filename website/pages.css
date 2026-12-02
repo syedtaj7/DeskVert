@@ -1,14 +1,14 @@
 /* Deskvert website: the generated pages (conversions, What's new). Uses the tokens in styles.css. */
 
 .sub-page main { position: relative; z-index: 1; }
-.page-hero {
-  padding-top: clamp(48px, 8vw, 110px); padding-bottom: 12px; max-width: 980px;
-  background: radial-gradient(60% 80% at 0% 0%, var(--accent-soft), transparent 70%);
-  border-radius: 0 0 var(--radius) var(--radius);
+.page-hero { padding-top: clamp(48px, 8vw, 110px); padding-bottom: 12px; max-width: 980px; isolation: isolate; }
+/* a soft light behind the title that fades out on every side (no edge where the section ends) */
+.page-hero::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; inset: -40px -30vw 0 -30vw;
+  background: radial-gradient(40% 70% at 30% 20%, var(--accent-soft), transparent 70%);
 }
 .page-hero h1 { font-size: clamp(2.3rem, 5.4vw, 4.4rem); letter-spacing: -.035em; line-height: 1.04; max-width: 18ch; }
 .page-hero .lead { margin-top: 18px; max-width: 46ch; }
-.page-hero .eyebrow { font-family: var(--mono); letter-spacing: .06em; }
 .page-body { max-width: 980px; padding-top: 24px; }
 .page-body h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); margin: 48px 0 16px; }
 .page-body .intro { font-size: 1.12rem; max-width: 64ch; color: var(--text); }
@@ -38,23 +38,42 @@ a.chip:hover { background: var(--accent); color: var(--accent-ink); }
 .chip.tool { font-weight: 600; color: var(--dim); }
 .tools-title { margin: 22px 0 12px; color: var(--dim); font-size: 1rem; }
 
-.faq-list details { border-bottom: 1px solid var(--line); padding: 14px 0; }
-.faq-list summary { cursor: pointer; font-weight: 700; }
-.faq-list p { color: var(--dim); margin-top: 8px; max-width: 70ch; }
-.related { columns: 2; padding-left: 1.2em; }
-.related li { margin: 6px 0; break-inside: avoid; }
+/* questions: the same cards as on the home page */
+.faq-list { display: grid; gap: 12px; }
+.faq-list p { max-width: 70ch; }
+/* related conversions: a grid of links, each a small card with an arrow */
+.related { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.related a {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 600;
+  transition: border-color .2s, transform .35s var(--ease);
+}
+.related a::after { content: "→"; color: var(--accent); transition: transform .35s var(--ease); }
+.related a:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.related a:hover::after { transform: translateX(4px); }
 .back { margin-top: 48px; color: var(--dim); }
 
 .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.group { padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
-.group h3 { font-size: 1.05rem; margin-bottom: 8px; }
+.group { padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); transition: border-color .2s; }
+.group:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.group h3 { font-size: 1.05rem; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .group ul { list-style: none; padding: 0; margin: 0; }
 .group li { margin: 5px 0; }
 .group a { text-decoration: none; }
 .group a:hover { text-decoration: underline; }
 
-.changelog .release { padding: 28px 0; border-bottom: 1px solid var(--line); }
-.changelog .release h2 { margin: 0 0 8px; font-family: var(--mono); font-size: 1.4rem; color: var(--accent); }
+/* a timeline: a line down the left, a dot and a version pill for each release */
+.changelog .release { position: relative; padding: 4px 0 40px 32px; border-left: 2px solid var(--line); margin-left: 7px; }
+.changelog .release:last-of-type { border-left-color: transparent; }
+.changelog .release::before {
+  content: ""; position: absolute; left: -9px; top: 8px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--bg); border: 2px solid var(--accent);
+}
+.changelog .release:first-of-type::before { background: var(--accent); box-shadow: 0 0 0 6px var(--accent-soft); }
+.changelog .release h2 {
+  display: inline-block; margin: 0 0 10px; font-size: 1.05rem; letter-spacing: 0; line-height: 1.3; padding: 4px 14px;
+  border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-variant-numeric: tabular-nums;
+}
 .changelog h3 { margin: 18px 0 6px; }
 .changelog ul { padding-left: 1.2em; max-width: 76ch; }
 .changelog li { margin: 6px 0; }
