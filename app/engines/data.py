@@ -32,7 +32,7 @@ from ..errors import ConversionError, VerificationError
 from ..paths import long_path
 
 EXCEL_MAX_ROWS, EXCEL_MAX_COLS, EXCEL_MAX_TEXT = 1_048_576, 16_384, 32_767
-INT_RE = re.compile(r"-?(0|[1-9]\d{0,14})")  # up to 15 digits: Excel keeps them all
+INT_RE = re.compile(r"0|-?[1-9]\d{0,14}")  # up to 15 digits: Excel keeps them all ("-0" stays text)
 FLOAT_RE = re.compile(r"-?(0|[1-9]\d*)\.\d*[1-9]")  # no trailing zeros (Excel would drop them)
 
 
@@ -494,7 +494,9 @@ def sheets_to_csv(src: Path, out_dir: Path, notes: list[str]) -> None:
             continue  # empty sheet
         text_rows = [["" if v is None else (v.isoformat() if hasattr(v, "isoformat") else
                                             repr(v) if isinstance(v, float) else str(v)) for v in r] for r in rows]
-        safe = re.sub(r'[\\/:*?"<>|]', "_", name).strip() or f"Sheet{i + 1}"
+        safe = re.sub(r'[\\/:*?"<>|]', "_", name).strip().rstrip(".") or f"Sheet{i + 1}"
+        if re.fullmatch(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", safe, re.I):  # names Windows keeps for devices
+            safe = "_" + safe
         while safe.lower() in used:
             safe += "_"
         used.add(safe.lower())
@@ -534,14 +536,19 @@ def _vcard_value(params: list[str], value: str) -> str:
 
 
 def read_vcards(text: str) -> list[dict]:
-    text = text.replace("\r\n", "\n")
-    text = re.sub(r"=\n", "", text)  # quoted-printable soft line breaks
-    lines = []
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines: list[str] = []
+    soft = False  # the last line is quoted-printable and ends with "=": it goes on in the next line
     for line in text.split("\n"):
-        if line[:1] in (" ", "\t") and lines:
+        if soft:
+            lines[-1] = lines[-1][:-1] + line
+        elif line[:1] in (" ", "\t") and lines:
             lines[-1] += line[1:]
         else:
             lines.append(line)
+        # only quoted-printable values break lines this way; a photo's base64 can end in "=" too
+        soft = bool(lines) and lines[-1].endswith("=") and \
+            "QUOTED-PRINTABLE" in lines[-1].split(":", 1)[0].upper()
     cards, cur = [], None
     for line in lines:
         if line.upper().startswith("BEGIN:VCARD"):

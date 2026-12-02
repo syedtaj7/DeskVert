@@ -27,8 +27,12 @@ def _picture_bytes(path: Path) -> tuple[bytes, int, int]:
     _ensure_plugins()
     frame = load(path, Notes(), multi=False).frames[0]  # camera rotation already applied
     w, h = frame.size
-    if path.suffix.lower() in (".jpg", ".jpeg", ".png") and frame.size == Image.open(io.BytesIO(raw)).size:
-        return raw, w, h
+    if path.suffix.lower() in (".jpg", ".jpeg", ".png"):
+        with Image.open(io.BytesIO(raw)) as stored:
+            # placed as stored only when the camera didn't turn it (a 180° turn keeps the same size)
+            upright = stored.getexif().get(0x0112, 1) in (0, 1)
+            if upright and frame.size == stored.size:
+                return raw, w, h
     im = frame
     if im.mode in ("RGBA", "LA", "P"):
         rgba = im.convert("RGBA")

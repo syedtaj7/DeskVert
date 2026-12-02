@@ -83,6 +83,9 @@ def parse_pages(text: str, count: int | None = None) -> list[int]:
             if a > count:
                 raise ValueError(f"Page {a} doesn't exist: the PDF has {count} page{'s' if count != 1 else ''}.")
             b = min(b, count)
+        if count is None and b == 10 ** 9:  # "10-end" with no PDF yet: only the start can be checked
+            pages.add(a - 1)
+            continue
         if b - a > 100000:
             raise ValueError("That range is too large.")
         pages.update(range(a - 1, b))
@@ -826,7 +829,21 @@ def data_offers(files: list[Path], excel_installed: bool) -> list[Offer]:
         offers.append(_offer(DATA_TIDY, "easy to read", ["Re-indents the JSON. The data is unchanged."], [], jsons))
         offers.append(_offer(DATA_MINIFY, "smallest", ["Removes spaces and line breaks. The data is unchanged."],
                              [], jsons))
-    return offers_extra + offers
+    return offers_extra + _merge_same(offers)
+
+
+def _merge_same(offers: list[Offer]) -> list[Offer]:
+    """One entry per target: a mixed selection (say JSON and YAML files) gets one 'CSV' covering them all,
+    not one per kind of file. The first entry's caption and options win; the notes are all kept."""
+    out: dict[str, Offer] = {}
+    for o in offers:
+        first = out.get(o.target.key)
+        if first is None:
+            out[o.target.key] = o
+            continue
+        first.sources += [p for p in o.sources if p not in first.sources]
+        first.warnings += [w for w in o.warnings if w not in first.warnings]
+    return list(out.values())
 
 
 def markdown_offers(files: list[Path], word_installed: bool) -> list[Offer]:

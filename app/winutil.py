@@ -200,7 +200,10 @@ def send_pick(paths: list[str]) -> bool:
     import uuid
 
     spool = pick_spool()
-    (spool / f"{uuid.uuid4().hex}.txt").write_text("\n".join(paths), encoding="utf-8")
+    name = uuid.uuid4().hex
+    part = spool / f"{name}.part"  # written in full first: take_picks only reads finished .txt files
+    part.write_text("\n".join(paths), encoding="utf-8")
+    os.replace(part, spool / f"{name}.txt")
     return _signal(PICK_EVENT)
 
 
