@@ -155,12 +155,24 @@ def _run_tar(args: list[str]) -> str:
     return r.stdout.decode("utf-8", "replace")
 
 
+def _listed_sizes(listing: str) -> dict[str, int]:
+    """{name: size} of the files in a ``tar -tvf`` listing (ls -l style lines)."""
+    sizes = {}
+    for line in listing.splitlines():
+        parts = line.split(None, 8)
+        if len(parts) == 9 and parts[0].startswith("-") and parts[4].isdigit():
+            sizes[parts[8]] = int(parts[4])
+    return sizes
+
+
 def _extract_tar(src: Path, out: Path) -> int:
     listing = _run_tar(["-tf", str(src)])
     entries = [line for line in listing.splitlines() if line.strip() and not line.endswith(("/", "\\"))]
     if not entries:
         raise ConversionError("The archive is empty.")
-    _need_space(out.parent, os.path.getsize(long_path(src)) * 3)
+    # The real unpacked size (a small archive can hold gigabytes); the archive's own size if it can't be listed
+    unpacked = sum(_listed_sizes(_run_tar(["-tvf", str(src)])).values())
+    _need_space(out.parent, max(unpacked, os.path.getsize(long_path(src)) * 3))
     out.mkdir(parents=True, exist_ok=True)
     _run_tar(["-xf", str(src), "-C", str(out)])  # bsdtar refuses absolute and ../ paths by default
     got = len(_files_under(out))
@@ -274,12 +286,7 @@ def _write_7z(items: list[tuple[Path, str]], out: Path, notes: list[str]) -> Non
     finally:
         if stage is not None:
             shutil.rmtree(long_path(stage), ignore_errors=True)
-    listing = _run_tar(["-tvf", str(out)])
-    sizes = {}
-    for line in listing.splitlines():
-        parts = line.split(None, 8)
-        if len(parts) == 9 and parts[0].startswith("-"):
-            sizes[parts[8]] = int(parts[4])
+    sizes = _listed_sizes(_run_tar(["-tvf", str(out)]))
     for path, name in items:
         if sizes.get(name) != os.path.getsize(long_path(path)):
             raise VerificationError(f"{name} is missing or the wrong size inside the 7z")

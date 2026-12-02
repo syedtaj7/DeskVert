@@ -261,3 +261,27 @@ def test_cancel_removes_a_scratch_folder_left_in_the_destination(tmp_path):
     scratch.mkdir(parents=True)
     _remove_workdirs({"id": "abc123", "sources": [str(src)], "dest": str(dest)})
     assert not scratch.exists()
+
+
+def test_a_page_cant_make_a_dragged_picture_come_from_this_pc():
+    from app.dropread import biggest_picture
+
+    frag = '<img src="a.jpg" srcset="file:///C:/Users/me/secret.jpg 4000w, big.jpg 1600w, ftp://x/y.jpg 3000w">'
+    assert biggest_picture(frag, "https://example.com/page") == ("https://example.com/big.jpg", 1600)
+
+
+def test_an_address_bar_with_a_port_gets_https():
+    from app.browserurl import _normal
+
+    assert _normal("localhost:3000/app") == "https://localhost:3000/app"
+    assert _normal("example.com/a") == "https://example.com/a"
+    assert _normal("http://example.com") == "http://example.com"
+
+
+def test_archive_listing_sizes_are_read_for_the_space_check():
+    from app.engines.archive import _listed_sizes
+
+    listing = ("-rw-rw-rw-  0 0      0  5000000000 Jan 01  2020 big file.bin\n"
+               "drwxrwxrwx  0 0      0           0 Jan 01  2020 folder/\n"
+               "-rw-rw-rw-  0 0      0         12 Jan 01  2020 folder/a.txt\n")
+    assert _listed_sizes(listing) == {"big file.bin": 5_000_000_000, "folder/a.txt": 12}

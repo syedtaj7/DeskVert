@@ -263,6 +263,6 @@ def _is_web_address(value: str) -> bool:
 
 def _normal(value: str) -> str:
     v = value.strip()
-    if not re.match(r"^[a-z][a-z0-9+.-]*:", v, re.I):
+    if not re.match(r"^[a-z][a-z0-9+.-]*:(?!\d)", v, re.I):  # "localhost:3000" is a host and port, not a scheme
         v = "https://" + v  # browsers hide the "https://" in the address bar
     return v

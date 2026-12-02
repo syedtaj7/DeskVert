@@ -379,8 +379,9 @@ def biggest_picture(fragment: str, source: str) -> tuple[str, int]:
                     w = int(float(bits[1][:-1]) * 1000)  # 2x: relative; compared with the picture's own width
                 except ValueError:
                     w = 0
-            if w > best_w:
-                best, best_w = urllib.parse.urljoin(source, bits[0]), w
+            url = urllib.parse.urljoin(source, bits[0])
+            if w > best_w and urllib.parse.urlsplit(url).scheme.lower() in ("http", "https"):  # never file: or ftp:
+                best, best_w = url, w
     return best, best_w
 
 
