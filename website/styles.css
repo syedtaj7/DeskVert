@@ -42,6 +42,8 @@ body {
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: hidden;
 }
 img { max-width: 100%; display: block; }
+/* nothing may widen the page sideways (a spinning orbit's corners, a sticker): clip, which keeps sticky working */
+main { overflow-x: clip; }
 a { color: var(--accent); text-underline-offset: 3px; }
 h1, h2, h3 { line-height: 1.06; letter-spacing: -.025em; margin: 0; font-weight: 700; }
 h2 { font-size: clamp(2.1rem, 4.6vw, 3.6rem); }
@@ -338,6 +340,9 @@ details p { color: var(--dim); padding: 0 0 16px; }
   .nav .btn-small { padding: 10px 12px; }
   .peek { display: none; }
   .seg button { padding: 10px 14px; }
+  /* the four steps wrap as pills; arrows only make sense on one line */
+  .flow { gap: 8px; }
+  .flow-arrow { display: none; }
 }
 
 /* ---------------------------------------------------------------- less motion (the system's setting, or the

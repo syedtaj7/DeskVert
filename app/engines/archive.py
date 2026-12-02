@@ -139,8 +139,16 @@ def _tar() -> str:
     return str(exe)
 
 
+TAR_TIMEOUT = 30 * 60  # seconds: a huge archive on a slow disk, but never a conversion that hangs for ever
+
+
 def _run_tar(args: list[str]) -> str:
-    r = subprocess.run([_tar(), *args], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        r = subprocess.run([_tar(), *args], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW,
+                           timeout=TAR_TIMEOUT)
+    except subprocess.TimeoutExpired as e:
+        raise ConversionError("Windows' archive tool stopped answering (over 30 minutes), so it was "
+                              "stopped.") from e
     err = r.stderr.decode("utf-8", "replace")
     if r.returncode != 0:
         low = err.lower()
@@ -155,12 +163,24 @@ def _run_tar(args: list[str]) -> str:
     return r.stdout.decode("utf-8", "replace")
 
 
+def _listed_sizes(listing: str) -> dict[str, int]:
+    """{name: size} of the files in a ``tar -tvf`` listing (ls -l style lines)."""
+    sizes = {}
+    for line in listing.splitlines():
+        parts = line.split(None, 8)
+        if len(parts) == 9 and parts[0].startswith("-") and parts[4].isdigit():
+            sizes[parts[8]] = int(parts[4])
+    return sizes
+
+
 def _extract_tar(src: Path, out: Path) -> int:
     listing = _run_tar(["-tf", str(src)])
     entries = [line for line in listing.splitlines() if line.strip() and not line.endswith(("/", "\\"))]
     if not entries:
         raise ConversionError("The archive is empty.")
-    _need_space(out.parent, os.path.getsize(long_path(src)) * 3)
+    # The real unpacked size (a small archive can hold gigabytes); the archive's own size if it can't be listed
+    unpacked = sum(_listed_sizes(_run_tar(["-tvf", str(src)])).values())
+    _need_space(out.parent, max(unpacked, os.path.getsize(long_path(src)) * 3))
     out.mkdir(parents=True, exist_ok=True)
     _run_tar(["-xf", str(src), "-C", str(out)])  # bsdtar refuses absolute and ../ paths by default
     got = len(_files_under(out))
@@ -173,9 +193,15 @@ def _extract_single(src: Path, out: Path) -> int:
     opener = SINGLE_FILE[src.suffix.lower()]
     out.mkdir(parents=True, exist_ok=True)
     target = out / (BAD_CHARS.sub("_", src.stem) or "file")
+    _need_space(out.parent, os.path.getsize(long_path(src)) * 3)
+    written = 0
     try:
         with opener(long_path(src), "rb") as fin, open(long_path(target), "wb") as fout:
-            shutil.copyfileobj(fin, fout, 1024 * 1024)  # each format checks its own CRC at the end
+            while chunk := fin.read(1024 * 1024):  # each format checks its own CRC at the end
+                fout.write(chunk)
+                written += len(chunk)
+                if written % (256 * 1024 * 1024) < len(chunk):  # the unpacked size isn't known ahead: look now
+                    _need_space(out.parent, 256 * 1024 * 1024)  # and then, before the disk fills up
     except (OSError, EOFError, lzma.LZMAError) as e:
         raise ConversionError(f"The archive is damaged ({e}).") from e
     return 1
@@ -274,12 +300,7 @@ def _write_7z(items: list[tuple[Path, str]], out: Path, notes: list[str]) -> Non
     finally:
         if stage is not None:
             shutil.rmtree(long_path(stage), ignore_errors=True)
-    listing = _run_tar(["-tvf", str(out)])
-    sizes = {}
-    for line in listing.splitlines():
-        parts = line.split(None, 8)
-        if len(parts) == 9 and parts[0].startswith("-"):
-            sizes[parts[8]] = int(parts[4])
+    sizes = _listed_sizes(_run_tar(["-tvf", str(out)]))
     for path, name in items:
         if sizes.get(name) != os.path.getsize(long_path(path)):
             raise VerificationError(f"{name} is missing or the wrong size inside the 7z")

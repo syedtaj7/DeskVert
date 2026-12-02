@@ -88,20 +88,21 @@ class TapDetector:
             else:
                 self.shift = down
             if down and self.ctrl and self.shift and not self.active:
-                self.active, self.dirty, self.t_both = True, False, now
-            if not down and self.active and not self.ctrl and not self.shift:
+                # a key pressed with just one of them held first (Ctrl+C, then Shift) still spoils the tap
+                self.active, self.t_both = True, now
+            if not down and not self.ctrl and not self.shift:
+                if not self.active:
+                    self.dirty = False  # both up: the next tap starts clean
+                    return False
                 held = now - self.t_both
                 fire = not self.dirty and held <= self.MAX_HOLD
                 if not fire:
                     self.last_reject = self.dirty or f"held {held:.1f}s (limit {self.MAX_HOLD}s)"
-                self.active = False
+                self.active, self.dirty = False, False
                 return fire
             return False
-        if down and (self.ctrl or self.shift):
-            if self.active and not self.dirty:
-                self.dirty = f"another key (code {vk:#x}) was pressed"
-            elif not self.active:
-                self.dirty = self.dirty or True
+        if down and (self.ctrl or self.shift) and not self.dirty:
+            self.dirty = f"another key (code {vk:#x}) was pressed"
         return False
 
     def mouse_pressed(self) -> None:

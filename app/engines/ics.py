@@ -45,6 +45,28 @@ def _when(value: str, params: dict) -> tuple[str, bool, str]:
     return text, False, "UTC" if z else tz
 
 
+def _plus_duration(start: str, all_day: bool, duration: str) -> str:
+    """The end, written like the start, from a start and an iCalendar DURATION (P1D, PT1H30M, P2W...)."""
+    import datetime
+
+    m = re.fullmatch(r"([+-]?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", duration.strip())
+    if not m or not any(m.groups()[1:]):
+        return ""
+    sign = -1 if m.group(1) == "-" else 1
+    w, d, h, mi, s = (int(x or 0) for x in m.groups()[1:])
+    delta = sign * datetime.timedelta(weeks=w, days=d, hours=h, minutes=mi, seconds=s)
+    for fmt in ("%Y-%m-%d", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"):
+        try:
+            begin = datetime.datetime.strptime(start, fmt)
+        except ValueError:
+            continue
+        end = begin + delta
+        if all_day and fmt == "%Y-%m-%d":
+            return end.strftime("%Y-%m-%d")
+        return end.strftime("%Y-%m-%d %H:%M" + (":%S" if end.second else ""))
+    return ""
+
+
 def read_events(text: str) -> list[dict]:
     lines = _unfold(text)
     if not any(line.strip().upper() == "BEGIN:VCALENDAR" for line in lines[:5]):
@@ -71,6 +93,9 @@ def read_events(text: str) -> list[dict]:
             continue
         if name == "END":
             if value.strip().upper() == "VEVENT" and cur is not None:
+                duration = cur.pop("_duration", "")
+                if not cur["End"] and duration and cur["Start"]:
+                    cur["End"] = _plus_duration(cur["Start"], cur["All day"] == "yes", duration)
                 events.append(cur)
                 cur = None
             elif cur is not None:
@@ -86,6 +111,8 @@ def read_events(text: str) -> list[dict]:
             if name == "DTSTART":
                 cur["All day"] = "yes" if all_day else "no"
                 cur["Time zone"] = tz
+        elif name == "DURATION":
+            cur["_duration"] = value
         elif name == "LOCATION":
             cur["Location"] = _unescape(value)
         elif name == "DESCRIPTION":

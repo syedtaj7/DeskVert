@@ -151,7 +151,7 @@ def read_lrc(text: str) -> list[Cue]:
     return cues
 
 
-def _ttml_time(t: str, fps: float) -> int:
+def _ttml_time(t: str, fps: float, ticks: float = 10_000_000) -> int:
     t = t.strip()
     m = re.fullmatch(r"(\d+):(\d{2}):(\d{2})(?:[.](\d+))?", t)
     if m:
@@ -165,7 +165,7 @@ def _ttml_time(t: str, fps: float) -> int:
     if m:
         v, unit = float(m.group(1)), m.group(2)
         return round({"h": v * 3_600_000, "m": v * 60_000, "s": v * 1000, "ms": v, "f": v * 1000 / fps,
-                      "t": v / 10_000}[unit])
+                      "t": v * 1000 / ticks}[unit])
     raise ConversionError(f"Unknown TTML time: {t}")
 
 
@@ -173,19 +173,28 @@ def read_ttml(text: str) -> list[Cue]:
     import xml.etree.ElementTree as ET
 
     root = ET.fromstring(text.encode("utf-8"))
-    fps = FPS
+    fps, ticks, multiplier = FPS, 10_000_000.0, 1.0
     for k, v in root.attrib.items():
-        if k.endswith("frameRate"):
-            fps = float(v)
+        try:
+            if k.endswith("}frameRate") or k == "frameRate":
+                fps = float(v)
+            elif k.endswith("frameRateMultiplier"):  # "1000 1001": NTSC's 29.97 written as 30
+                a, b = v.split()
+                multiplier = float(a) / float(b)
+            elif k.endswith("tickRate"):
+                ticks = float(v)
+        except ValueError:
+            pass
+    fps *= multiplier
     cues = []
     for el in root.iter():
         if el.tag.rsplit("}", 1)[-1] != "p" or "begin" not in el.attrib:
             continue
-        start = _ttml_time(el.attrib["begin"], fps)
+        start = _ttml_time(el.attrib["begin"], fps, ticks)
         if "end" in el.attrib:
-            end = _ttml_time(el.attrib["end"], fps)
+            end = _ttml_time(el.attrib["end"], fps, ticks)
         else:
-            end = start + _ttml_time(el.attrib.get("dur", "3s"), fps)
+            end = start + _ttml_time(el.attrib.get("dur", "3s"), fps, ticks)
 
         def walk(node) -> str:
             tag = node.tag.rsplit("}", 1)[-1]
@@ -339,13 +348,22 @@ def to_ttml(cues) -> str:
             f"{rows}\n    </div>\n  </body>\n</tt>\n")
 
 
-def to_microdvd(cues) -> str:
-    out = [f"{{1}}{{1}}{FPS}"]
+def microdvd_fps(text: str) -> float:
+    """The frame rate a MicroDVD file states in its first line ({1}{1}25), or the usual 23.976."""
+    m = re.match(r"\s*\{1\}\{1\}([\d.]+)", text)
+    try:
+        return float(m.group(1)) if m and float(m.group(1)) > 0 else FPS
+    except ValueError:
+        return FPS
+
+
+def to_microdvd(cues, fps: float = FPS) -> str:
+    out = [f"{{1}}{{1}}{fps:g}"]
     for a, b, t in cues:
         body = plain(t)
         italic = body.startswith("<i>") and body.endswith("</i>") and body.count("<i>") == 1
         body = _words_only(body).replace("\n", "|")
-        out.append(f"{{{round(a * FPS / 1000)}}}{{{round(b * FPS / 1000)}}}{'{y:i}' if italic else ''}{body}")
+        out.append(f"{{{round(a * fps / 1000)}}}{{{round(b * fps / 1000)}}}{'{y:i}' if italic else ''}{body}")
     return "\n".join(out) + "\n"
 
 
@@ -357,18 +375,18 @@ WRITERS = {"srt": to_srt, "vtt": to_vtt, "ass": to_ass, "sami": to_sami, "lrc": 
 
 def _expected(cues: list[Cue], fmt: str) -> list[Cue]:
     """What the target format can hold of each cue."""
-    if fmt in ("lrc",):
-        return [(a, b, _words_only(t).replace("\n", " ")) for a, b, t in cues]
+    if fmt in ("lrc",):  # one line at a time, in order: a line ends when the next begins
+        return sorted((a, b, _words_only(t).replace("\n", " ")) for a, b, t in cues if _words_only(t).strip())
     if fmt == "microdvd":
         return [(a, b, _words_only(t)) for a, b, t in cues]
     return [(a, b, plain(t)) for a, b, t in cues]
 
 
-def _close(a: list[Cue], b: list[Cue], tol_ms: int, words: bool) -> bool:
+def _close(a: list[Cue], b: list[Cue], tol_ms: int, words: bool, ends: bool = True) -> bool:
     if len(a) != len(b):
         return False
     for (s1, e1, t1), (s2, e2, t2) in zip(a, b):
-        if abs(s1 - s2) > tol_ms or abs(e1 - e2) > tol_ms:
+        if abs(s1 - s2) > tol_ms or (ends and abs(e1 - e2) > tol_ms):
             return False
         x, y = (_words_only(t1), _words_only(t2)) if words else (t1, t2)
         if " ".join(x.split()) != " ".join(y.split()):
@@ -393,13 +411,17 @@ def shift(src: Path, out: Path, kind: str, opts: dict) -> list[str]:
         delta = parse_shift(str(opts.get("seconds", "")))
     except ValueError as e:
         raise ConversionError(str(e)) from e
-    cues = parse(_read(src), kind)
+    text = _read(src)
+    cues = parse(text, kind)
     moved = [(max(0, a + delta), max(0, b + delta), t) for a, b, t in cues]
     clipped = sum(1 for a, _b, _t in cues if a + delta < 0)
-    Path(long_path(out)).write_text(WRITERS[kind](moved), encoding="utf-8", newline="\n")
+    fps = microdvd_fps(text) if kind == "microdvd" else FPS  # same format: keep the file's own frame rate
+    written = to_microdvd(moved, fps) if kind == "microdvd" else WRITERS[kind](moved)
+    Path(long_path(out)).write_text(written, encoding="utf-8", newline="\n")
     back = parse(Path(long_path(out)).read_text(encoding="utf-8"), kind)
-    tol = {"ass": 10, "lrc": 10, "microdvd": 1000 / FPS + 1}.get(kind, 0)
-    if not _close(back, _expected(moved, kind), int(tol), words=kind in ("lrc", "microdvd", "sami", "ttml")):
+    tol = {"ass": 10, "lrc": 10, "microdvd": 1000 / fps + 1}.get(kind, 0)
+    if not _close(back, _expected(moved, kind), int(tol), words=kind in ("lrc", "microdvd", "sami", "ttml"),
+                  ends=kind != "lrc"):
         raise VerificationError("the subtitles changed on the way")
     secs = f"{abs(delta) / 1000:g} second{'s' if abs(delta) != 1000 else ''}"
     notes = [f"Checked: {len(cues)} subtitles, every one {secs} {'later' if delta > 0 else 'earlier'}. Same format."]
@@ -423,7 +445,7 @@ def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
     want = _expected(cues, fmt)
     # timing precision: ASS keeps hundredths, LRC hundredths, MicroDVD whole frames
     tol = {"ass": 10, "lrc": 10, "microdvd": 1000 / FPS + 1}.get(fmt, 0)
-    if not _close(back, want, int(tol), words=fmt in ("lrc", "microdvd", "sami", "ttml")):
+    if not _close(back, want, int(tol), words=fmt in ("lrc", "microdvd", "sami", "ttml"), ends=fmt != "lrc"):
         raise VerificationError("the subtitles changed on the way")
     precise = {"ass": "to the hundredth of a second", "lrc": "to the hundredth of a second",
                "microdvd": f"to the frame ({FPS} fps)"}.get(fmt, "to the millisecond")

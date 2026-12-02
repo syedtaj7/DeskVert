@@ -65,6 +65,8 @@ def plan(sources: list[Path], pattern: str, order: str, start: int = 1) -> list[
             stem = stem.replace("{date}", dates[p].strftime("%Y-%m-%d"))
         stem = stem.replace("{name}", p.stem)
         stem = BAD.sub("_", stem).strip(" .") or f"file {start + i}"
+        if re.fullmatch(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", stem, re.I):  # names Windows keeps for devices
+            stem = f"_{stem}"
         name, k = stem + p.suffix.lower(), 2
         while name.lower() in used:
             name, k = f"{stem} ({k}){p.suffix.lower()}", k + 1

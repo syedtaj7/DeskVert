@@ -3,7 +3,7 @@
 An SCC file is a list of timecodes, each followed by caption bytes in hex. The bytes are commands for a
 caption decoder: load a caption off screen and show it at once (pop-on), let lines roll up, or paint them
 on as they arrive. This plays those commands and notes what was on screen from when to when, which is
-exactly what a subtitle file stores. Positions and colours aren't kept; italics are.
+exactly what a subtitle file stores. Positions, colours and italics aren't kept.
 
 Times: SCC counts frames at 29.97 a second; ";" timecodes are drop-frame (they match the clock),
 ":" ones are not (they drift by 3.6 s an hour, as the format defines).

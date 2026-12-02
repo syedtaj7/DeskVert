@@ -379,8 +379,9 @@ def biggest_picture(fragment: str, source: str) -> tuple[str, int]:
                     w = int(float(bits[1][:-1]) * 1000)  # 2x: relative; compared with the picture's own width
                 except ValueError:
                     w = 0
-            if w > best_w:
-                best, best_w = urllib.parse.urljoin(source, bits[0]), w
+            url = urllib.parse.urljoin(source, bits[0])
+            if w > best_w and urllib.parse.urlsplit(url).scheme.lower() in ("http", "https"):  # never file: or ftp:
+                best, best_w = url, w
     return best, best_w
 
 
@@ -501,6 +502,8 @@ def clean_name(name: str, data: bytes) -> str:
         ext = real  # e.g. a ".jpg" link that really sends WEBP: named for what it is
     if stem.lower() in ("", "image", "download", "picture", "dropped file"):  # no real name: add when
         stem = f"{stem or 'picture'} {time.strftime('%Y-%m-%d %H.%M.%S')}"
+    if re.fullmatch(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", stem, re.I):  # names Windows keeps for devices
+        stem = f"_{stem}"
     return (stem or "dropped") + ext
 
 
@@ -628,6 +631,8 @@ def _clip_file(dropped: Dropped, folder: Path | None) -> Path:
               f'{html.escape(dropped.source)}</a>, {time.strftime("%Y-%m-%d %H:%M")}</p>') if dropped.source else ""
     page = (f'<!DOCTYPE html><html><head><meta charset="utf-8">'
             '<meta name="generator" content="Deskvert web clip">'
+            # a copied piece of a page can carry scripts; the clip is opened later by a browser to make a PDF
+            '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'">'
             + (f'<base href="{html.escape(dropped.source)}">' if dropped.source else "") +
             f'<title>{html.escape(title)}</title>'
             '<style>body{font-family:Segoe UI,Arial,sans-serif;max-width:860px;margin:32px auto;line-height:1.5}'
