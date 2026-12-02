@@ -348,13 +348,22 @@ def to_ttml(cues) -> str:
             f"{rows}\n    </div>\n  </body>\n</tt>\n")
 
 
-def to_microdvd(cues) -> str:
-    out = [f"{{1}}{{1}}{FPS}"]
+def microdvd_fps(text: str) -> float:
+    """The frame rate a MicroDVD file states in its first line ({1}{1}25), or the usual 23.976."""
+    m = re.match(r"\s*\{1\}\{1\}([\d.]+)", text)
+    try:
+        return float(m.group(1)) if m and float(m.group(1)) > 0 else FPS
+    except ValueError:
+        return FPS
+
+
+def to_microdvd(cues, fps: float = FPS) -> str:
+    out = [f"{{1}}{{1}}{fps:g}"]
     for a, b, t in cues:
         body = plain(t)
         italic = body.startswith("<i>") and body.endswith("</i>") and body.count("<i>") == 1
         body = _words_only(body).replace("\n", "|")
-        out.append(f"{{{round(a * FPS / 1000)}}}{{{round(b * FPS / 1000)}}}{'{y:i}' if italic else ''}{body}")
+        out.append(f"{{{round(a * fps / 1000)}}}{{{round(b * fps / 1000)}}}{'{y:i}' if italic else ''}{body}")
     return "\n".join(out) + "\n"
 
 
@@ -402,12 +411,15 @@ def shift(src: Path, out: Path, kind: str, opts: dict) -> list[str]:
         delta = parse_shift(str(opts.get("seconds", "")))
     except ValueError as e:
         raise ConversionError(str(e)) from e
-    cues = parse(_read(src), kind)
+    text = _read(src)
+    cues = parse(text, kind)
     moved = [(max(0, a + delta), max(0, b + delta), t) for a, b, t in cues]
     clipped = sum(1 for a, _b, _t in cues if a + delta < 0)
-    Path(long_path(out)).write_text(WRITERS[kind](moved), encoding="utf-8", newline="\n")
+    fps = microdvd_fps(text) if kind == "microdvd" else FPS  # same format: keep the file's own frame rate
+    written = to_microdvd(moved, fps) if kind == "microdvd" else WRITERS[kind](moved)
+    Path(long_path(out)).write_text(written, encoding="utf-8", newline="\n")
     back = parse(Path(long_path(out)).read_text(encoding="utf-8"), kind)
-    tol = {"ass": 10, "lrc": 10, "microdvd": 1000 / FPS + 1}.get(kind, 0)
+    tol = {"ass": 10, "lrc": 10, "microdvd": 1000 / fps + 1}.get(kind, 0)
     if not _close(back, _expected(moved, kind), int(tol), words=kind in ("lrc", "microdvd", "sami", "ttml"),
                   ends=kind != "lrc"):
         raise VerificationError("the subtitles changed on the way")

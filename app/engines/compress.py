@@ -182,7 +182,7 @@ def estimate(path: Path, out_ext: str) -> dict:
                         "bytes": int(est(lo, s)), "resized": s < 0.999}
         return None
 
-    size = path.stat().st_size
+    size = Path(long_path(path)).stat().st_size
     targets = []
     for kb in (20, 50, 100, 200, 500, 1000):
         if kb * KB >= size and out_ext == path.suffix.lower():
@@ -361,7 +361,7 @@ def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
     if opts.get("mode") == "preset":
         return _form_preset(src, out, opts, notes)
     img = _source_image(src, out_ext, notes)
-    original = src.stat().st_size
+    original = Path(long_path(src)).stat().st_size
     mode = opts.get("mode", "size")
     if mode == "quality":
         q = int(opts.get("quality", 80))

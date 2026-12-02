@@ -139,8 +139,16 @@ def _tar() -> str:
     return str(exe)
 
 
+TAR_TIMEOUT = 30 * 60  # seconds: a huge archive on a slow disk, but never a conversion that hangs for ever
+
+
 def _run_tar(args: list[str]) -> str:
-    r = subprocess.run([_tar(), *args], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        r = subprocess.run([_tar(), *args], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW,
+                           timeout=TAR_TIMEOUT)
+    except subprocess.TimeoutExpired as e:
+        raise ConversionError("Windows' archive tool stopped answering (over 30 minutes), so it was "
+                              "stopped.") from e
     err = r.stderr.decode("utf-8", "replace")
     if r.returncode != 0:
         low = err.lower()
@@ -185,9 +193,15 @@ def _extract_single(src: Path, out: Path) -> int:
     opener = SINGLE_FILE[src.suffix.lower()]
     out.mkdir(parents=True, exist_ok=True)
     target = out / (BAD_CHARS.sub("_", src.stem) or "file")
+    _need_space(out.parent, os.path.getsize(long_path(src)) * 3)
+    written = 0
     try:
         with opener(long_path(src), "rb") as fin, open(long_path(target), "wb") as fout:
-            shutil.copyfileobj(fin, fout, 1024 * 1024)  # each format checks its own CRC at the end
+            while chunk := fin.read(1024 * 1024):  # each format checks its own CRC at the end
+                fout.write(chunk)
+                written += len(chunk)
+                if written % (256 * 1024 * 1024) < len(chunk):  # the unpacked size isn't known ahead: look now
+                    _need_space(out.parent, 256 * 1024 * 1024)  # and then, before the disk fills up
     except (OSError, EOFError, lzma.LZMAError) as e:
         raise ConversionError(f"The archive is damaged ({e}).") from e
     return 1

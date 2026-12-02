@@ -310,14 +310,19 @@ class JobManager(QObject):
                     batch.results.append(self._cancelled(job))
                     continue
                 single = self._new_pool(1)
+                with self._pool_lock:
+                    self._pool = single  # so Cancel (_kill_pool) stops this one too
                 try:
                     res = single.submit(run_job, job).result()
                 except Exception:
-                    res = {
+                    res = self._cancelled(job) if self._cancel.is_set() else {
                         "id": job["id"], "sources": job["sources"], "ok": False,
                         "error": "The converter crashed while reading this file. It is probably damaged.",
                     }
                 finally:
+                    with self._pool_lock:
+                        if self._pool is single:
+                            self._pool = None
                     single.shutdown(wait=False, cancel_futures=True)
                 batch.results.append(res)
                 finished.add(job["id"])

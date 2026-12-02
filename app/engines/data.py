@@ -160,7 +160,10 @@ def _load_structured(src: Path, notes: list[str]):
 
 def _dumps(data, indent: int | None = 2) -> str:
     """JSON text where exact numbers (Decimal) are written with their original digits, e.g. 2.50."""
+    import uuid
+
     exact: list[str] = []
+    tag = uuid.uuid4().hex  # a placeholder no text in the data can contain by chance
 
     def mark(v):
         if isinstance(v, dict):
@@ -169,11 +172,11 @@ def _dumps(data, indent: int | None = 2) -> str:
             return [mark(x) for x in v]
         if isinstance(v, Decimal):
             exact.append(str(v))
-            return f"\x00{len(exact) - 1}\x00"
+            return f"{tag}:{len(exact) - 1}"
         return v
 
     text = json.dumps(mark(data), ensure_ascii=False, indent=indent, default=str)
-    return re.sub(r'"\\u0000(\d+)\\u0000"', lambda m: exact[int(m.group(1))], text)
+    return re.sub(rf'"{tag}:(\d+)"', lambda m: exact[int(m.group(1))], text)
 
 
 def _json_text(data) -> str:

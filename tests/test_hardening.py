@@ -372,3 +372,59 @@ def test_a_web_clip_cant_run_scripts(tmp_path):
     f = _clip_file(Dropped(html="<p>hi</p><script>alert(1)</script>", source="https://example.com/x"), tmp_path)
     head = f.read_text(encoding="utf-8")
     assert "script-src 'none'" in head and is_web_clip(f)
+
+
+def test_an_update_without_a_published_checksum_is_never_downloaded(monkeypatch):
+    from app import updater
+
+    monkeypatch.setattr(updater, "updates_dir", lambda: (_ for _ in ()).throw(AssertionError("downloaded")))
+    asset = updater.Asset("Deskvert-Setup-99.0.0.exe", "https://example.org/setup.exe", 1000, "")
+    with pytest.raises(updater.UpdateError, match="checksum"):
+        updater.download(asset)
+
+
+def test_shifting_microdvd_keeps_its_frame_rate(tmp_path):
+    from app.engines.subtitle import convert
+
+    src = tmp_path / "film.sub"
+    src.write_text("{1}{1}25\n{25}{50}Hello\n{100}{150}World\n", encoding="utf-8")
+    convert([src], tmp_path / "out.sub", "shift", {"seconds": "+1"})
+    assert (tmp_path / "out.sub").read_text(encoding="utf-8").splitlines() == [
+        "{1}{1}25", "{50}{75}Hello", "{125}{175}World"]
+
+
+def test_exact_numbers_cant_be_faked_by_text_in_the_data():
+    from decimal import Decimal
+
+    from app.engines.data import _dumps
+
+    assert _dumps({"a": Decimal("2.50"), "b": "\x000\x00"}, indent=None) == '{"a": 2.50, "b": "\\u00000\\u0000"}'
+
+
+def test_calendar_events_with_a_duration_get_an_end():
+    from app.engines.ics import read_events
+
+    text = ("BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:A\nDTSTART:20261111T093000\nDURATION:PT1H45M\nEND:VEVENT\n"
+            "BEGIN:VEVENT\nSUMMARY:B\nDTSTART;VALUE=DATE:20261231\nDURATION:P2D\nEND:VEVENT\nEND:VCALENDAR\n")
+    assert [(e["Start"], e["End"]) for e in read_events(text)] == [
+        ("2026-11-11 09:30", "2026-11-11 11:15"), ("2026-12-31", "2027-01-02")]
+
+
+def test_renamed_files_never_get_a_device_name(tmp_path):
+    from app.engines.rename import plan
+
+    f = tmp_path / "nul.txt"
+    f.write_text("x", encoding="utf-8")
+    assert plan([f], "{name}", "name")[0][1].lower() != "nul.txt"
+
+
+def test_single_file_archives_check_free_space(tmp_path, monkeypatch):
+    import gzip
+
+    from app.engines import archive
+
+    src = tmp_path / "big.log.gz"
+    src.write_bytes(gzip.compress(b"x" * 1000))
+    monkeypatch.setattr(archive.shutil, "disk_usage", lambda _p: type("U", (), {"free": 1000})())
+    with pytest.raises(ConversionError, match="free disk space"):
+        archive._extract_single(src, tmp_path / "out")
