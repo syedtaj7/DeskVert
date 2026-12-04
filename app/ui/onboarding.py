@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QGridLayout, QHBo
                                QWidget)
 
 from . import theme
-from .chrome import ChromeWindow, label
+from .chrome import ChromeWindow, eyebrow, label, title_label
 from .demo import DemoScene
 from .fx import (STILL_T, Clock, GradientTitle, PillButton, Segmented, StepDots, Toggle, ease_back, ease_in_out,
                  ease_out, fade_in, font, mix, motion_ok, paint_check, paint_cursor, paint_file_icon, paint_keycap,
@@ -618,7 +618,7 @@ class Page(QWidget):
 
 
 def _heading(title: str, sub: str) -> tuple[QWidget, QWidget]:
-    return label(title, 28, QFont.Weight.Bold, display=True), label(sub, 14, dim=True)
+    return title_label(title, 30), label(sub, 14, dim=True)
 
 
 class HeroPage(Page):
@@ -633,7 +633,7 @@ class HeroPage(Page):
         col.setSpacing(14)
         col.addStretch(1)
         title = GradientTitle("Deskvert", 56, align=Qt.AlignmentFlag.AlignLeft)
-        tag = label("Tap. Pick. Done.", 22, QFont.Weight.Bold, display=True)
+        tag = title_label("Tap. Pick. Done.", 24)
         sub = label("Select files, tap <b>Ctrl + Shift</b>, and a web of choices opens right where you are. "
                     "Or hold it while you drag anything out of your browser. Point, click, done.", 15)
         for w in (sub,):
@@ -916,14 +916,13 @@ class MovesPage(Page):
         grid.setHorizontalSpacing(14)
         grid.setVerticalSpacing(8)
         for col, (heading, rows) in enumerate((("POWER MOVES", self.POWER), ("SAFE BY DESIGN", self.SAFE))):
-            head = label(heading, 11.5, QFont.Weight.Bold, dim=True)
+            head = eyebrow(f"{col + 1:02d} / {heading}")
             grid.addWidget(head, 0, col)
             self.anim_items.append(head)
             for r, (kind, title, text) in enumerate(rows):
                 card = QFrame()
                 card.setObjectName("mcard")
-                card.setStyleSheet(f"QFrame#mcard {{ background: {theme.rgba(theme.SURFACE)};"
-                                   f" border: 1px solid {theme.rgba(theme.LINE)}; border-radius: {theme.RADIUS_CARD}px; }}")
+                card.setStyleSheet(theme.tile_qss("mcard", shadow=4))
                 row = QHBoxLayout(card)
                 row.setContentsMargins(10, 8, 14, 8)
                 row.setSpacing(14)
@@ -1038,13 +1037,12 @@ class SetupPage(Page):
         for i, (title, text, ctl) in enumerate(cards):
             box = QFrame()
             box.setObjectName("row")
-            box.setStyleSheet(f"QFrame#row {{ background: {theme.rgba(with_alpha(theme.SURFACE, 0.7))};"
-                              f" border: 1px solid {theme.rgba(theme.LINE)}; border-radius: 14px; }}")
+            box.setStyleSheet(theme.tile_qss("row", shadow=4))
             bl = QVBoxLayout(box)
             bl.setContentsMargins(16, 12, 16, 14)
             bl.setSpacing(4)
             head = QHBoxLayout()
-            head.addWidget(label(title, 14, QFont.Weight.DemiBold), 1)
+            head.addWidget(label(title, 14, QFont.Weight.Bold), 1)
             if isinstance(ctl, Toggle):
                 head.addWidget(ctl, 0, Qt.AlignmentFlag.AlignVCenter)
             bl.addLayout(head)
@@ -1092,7 +1090,7 @@ class ReadyPage(Page):
         lay.addStretch(1)
         cel = Celebration()
         lay.addWidget(cel, 0, Qt.AlignmentFlag.AlignHCenter)
-        t = label("You're all set!", 30, QFont.Weight.Bold, display=True)
+        t = title_label("You're all set!", 34)
         t.setAlignment(Qt.AlignmentFlag.AlignCenter)
         s = label("Deskvert now lives in your system tray, by the clock at the bottom-right. Right-click its "
                   "icon any time for <b>How to use</b>, <b>Settings</b>, <b>Customize</b> and recent conversions.",

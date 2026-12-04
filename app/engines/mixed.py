@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ..errors import ConversionError, VerificationError
 from ..paths import long_path
+from . import progress
 
 A4 = (595, 842)
 MARGIN = 24
@@ -52,7 +53,8 @@ def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
     result = pymupdf.open()
     expected = 0
     pics = pdfs = 0
-    for src in sources:
+    for done, src in enumerate(sources):
+        progress.step(done, len(sources))
         if src.suffix.lower() == ".pdf":
             try:
                 d = pymupdf.open(long_path(src))

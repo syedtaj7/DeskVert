@@ -27,6 +27,7 @@ from PIL import Image, ImageOps
 
 from ..errors import ConversionError, VerificationError
 from ..paths import long_path
+from . import progress
 
 EDITABLE = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "BMP": ".bmp", "TIFF": ".tiff"}
 RESIZE = {"Half size": 0.5, "1920 px": 1920, "1280 px": 1280, "1080 px": 1080}
@@ -230,7 +231,8 @@ def _clean(src: Path, out: Path) -> list[str]:
 
 def _stitch(sources: list[Path], out: Path) -> list[str]:
     ims = []
-    for s in sources:
+    for done, s in enumerate(sources):
+        progress.step(done, len(sources), 0.0, 0.6)
         im = _open(s)
         ims.append(_upright(im).convert("RGBA" if "A" in im.getbands() else "RGB"))
     width = min(2400, max(i.width for i in ims))
@@ -339,7 +341,8 @@ def _anim(sources: list[Path], out: Path, opts: dict) -> list[str]:
         secs = 1.0
     frames = []
     size = None
-    for s in sources:
+    for done, s in enumerate(sources):
+        progress.step(done, len(sources), 0.0, 0.7)
         im = _upright(_open(s)).convert("RGBA")
         if size is None:
             k = min(1.0, 800 / max(im.size))  # GIFs stay small enough to share

@@ -10,6 +10,7 @@ import shutil
 import traceback
 from pathlib import Path
 
+from .engines import progress
 from .errors import ConversionError, VerificationError, friendly
 from .paths import long_path
 from .safe_write import commit, make_workdir
@@ -63,6 +64,7 @@ def run_job(job: dict) -> dict:
         engine = importlib.import_module(f"app.engines.{engine_name}")
         opts = dict(job.get("options") or {})
         opts["_progress_file"] = str(progress_file(job["id"]))
+        progress.begin(opts["_progress_file"])
         notes = engine.convert(sources, tmp, fmt, opts)
         if folder_out:
             if not tmp.is_dir() or not any(tmp.iterdir()):
@@ -77,6 +79,7 @@ def run_job(job: dict) -> dict:
     except BaseException as e:  # noqa: BLE001 - every failure must reach the user
         result.update(error=friendly(e), detail=traceback.format_exc())
     finally:
+        progress.end()
         if workdir is not None:
             shutil.rmtree(long_path(workdir), ignore_errors=True)
         for p in (progress_file(job["id"]), Path(str(progress_file(job["id"])) + ".tmp")):

@@ -12,7 +12,7 @@ from .. import GITHUB_REPO, SPONSOR_URL, __version__, github_url
 from ..settings import Settings
 from . import theme
 from .chrome import ChromeWindow, label
-from .fx import AnimatedLogo, GradientTitle, PillButton, Segmented, Toggle, with_alpha
+from .fx import AnimatedLogo, GradientTitle, PillButton, Segmented, Toggle
 from .guide import NavRail, Sections, h1, para, section_page
 from .onboarding import CPU_CHOICES, CPU_TEXT
 
@@ -40,13 +40,12 @@ def open_licenses():
 def setting_row(title: str, text: str | QWidget, control: QWidget | None) -> QFrame:
     box = QFrame()
     box.setObjectName("row")
-    box.setStyleSheet(f"QFrame#row {{ background: {theme.rgba(with_alpha(theme.SURFACE, 0.7))};"
-                      f" border: 1px solid {theme.rgba(theme.LINE)}; border-radius: 14px; }}")
+    box.setStyleSheet(theme.tile_qss("row", shadow=4))
     bl = QHBoxLayout(box)
     bl.setContentsMargins(16, 12, 16, 12)
     col = QVBoxLayout()
     col.setSpacing(2)
-    col.addWidget(label(title, 14, QFont.Weight.DemiBold))
+    col.addWidget(label(title, 14, QFont.Weight.Bold))
     col.addWidget(text if isinstance(text, QWidget) else label(text, 12, dim=True))
     bl.addLayout(col, 1)
     if control is not None:

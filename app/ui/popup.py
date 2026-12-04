@@ -343,17 +343,22 @@ class CompressRow(QAbstractButton):
         on = self.isChecked()
         if not self.isEnabled():
             p.setOpacity(0.45)
-        p.setPen(QPen(theme.ACCENT if on else theme.LINE, 1.5 if on else 1))
-        p.setBrush(theme.ACCENT_SOFT if on else (theme.SURFACE2 if self._hover else theme.SURFACE))
-        p.drawRoundedRect(r, theme.RADIUS_CONTROL, theme.RADIUS_CONTROL)
+        r = r.adjusted(0, 0, -2, -2)
+        if on or self._hover:  # tactile: an ink edge and a small hard shadow when chosen or pointed at
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(theme.HARD)
+            p.drawRoundedRect(r.translated(2.5, 2.5), theme.RADIUS_CONTROL, theme.RADIUS_CONTROL)
+        p.setPen(QPen(theme.EDGE if on or self._hover else theme.LINE, 2))
+        p.setBrush(theme.FILL_2 if on else (theme.SURFACE2 if self._hover else theme.SURFACE))
+        p.drawRoundedRect(r.adjusted(1, 1, -1, -1), theme.RADIUS_CONTROL, theme.RADIUS_CONTROL)
         p.setPen(theme.TEXT)
         p.setFont(_font(13, QFont.Weight.DemiBold))
         p.drawText(QRectF(12, 4, r.width() - 100, 20), Qt.AlignmentFlag.AlignVCenter, self.title)
         p.setPen(theme.WARN if self.low else theme.DIM)
         p.setFont(_font(11))
         p.drawText(QRectF(12, 22, r.width() - 100, 18), Qt.AlignmentFlag.AlignVCenter, self.detail)
-        p.setPen(theme.ACCENT if on else theme.DIM)
-        p.setFont(_font(12, QFont.Weight.DemiBold))
+        p.setPen(theme.TEXT if on else theme.DIM)
+        p.setFont(_font(12, QFont.Weight.Bold))
         p.drawText(QRectF(r.width() - 92, 0, 82, r.height()),
                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, self.right)
         p.end()
@@ -848,7 +853,7 @@ class Popup(QWidget):
             self.close()
 
     def paintEvent(self, _):
-        """The card's soft shadow, drawn once per size and then reused."""
+        """The card's hard shadow, drawn once per size and then reused."""
         if not self._chrome_on:
             return  # the orbit draws its own disc and shadow
         r = self._card.geometry()
@@ -857,7 +862,7 @@ class Popup(QWidget):
             self._shadow_key = key
             self._shadow = _shadow_pixmap(r.width(), r.height(), self.devicePixelRatioF())
         p = QPainter(self)
-        p.drawPixmap(QPoint(r.x() - SHADOW_PAD, r.y() - SHADOW_PAD + 6), self._shadow)
+        p.drawPixmap(QPoint(r.x() - SHADOW_PAD, r.y() - SHADOW_PAD), self._shadow)
         p.end()
 
     # ------------------------------------------------------------- window
@@ -934,22 +939,16 @@ SHADOW_PAD = 20
 
 
 def _shadow_pixmap(w: int, h: int, dpr: float) -> QPixmap:
-    """A soft shadow for a rounded card: stacked translucent rounded rects (cheap, no blur pass)."""
+    """The hard shadow under a card: the same shape, solid, 6 px down-right (the website's tactile look)."""
     pm = QPixmap(int((w + 2 * SHADOW_PAD) * dpr), int((h + 2 * SHADOW_PAD) * dpr))
     pm.setDevicePixelRatio(dpr)
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setPen(Qt.PenStyle.NoPen)
-    steps = SHADOW_PAD
-    base = theme.SHADOW.alphaF()
-    for k in range(steps):
-        grow = steps - k
-        c = QColor(theme.SHADOW)
-        c.setAlphaF(base * 0.11 * (k + 1) / steps)
-        p.setBrush(c)
-        p.drawRoundedRect(QRectF(SHADOW_PAD - grow, SHADOW_PAD - grow, w + 2 * grow, h + 2 * grow),
-                          theme.RADIUS_CARD + grow, theme.RADIUS_CARD + grow)
+    p.setBrush(theme.HARD)
+    p.drawRoundedRect(QRectF(SHADOW_PAD + 6 + 1, SHADOW_PAD + 6 + 1, w - 2, h - 2), theme.RADIUS_CARD,
+                      theme.RADIUS_CARD)
     p.end()
     return pm
 
@@ -991,7 +990,18 @@ class Bubble(QWidget):
         lab.setStyleSheet("font-size: 12px;")
         cl.addWidget(lab)
         lay.addWidget(card)
+        self._card = card
         self.adjustSize()
         self.move(QCursor.pos() + QPoint(14, 14))
         _clamp_to_screen(self)
         QTimer.singleShot(ms, self.close)
+
+    def paintEvent(self, _):
+        """A small hard shadow under the bubble."""
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(theme.HARD)
+        p.drawRoundedRect(QRectF(self._card.geometry()).adjusted(1, 1, -1, -1).translated(4, 4), theme.RADIUS_CARD,
+                          theme.RADIUS_CARD)
+        p.end()

@@ -120,7 +120,7 @@ class Controller(QObject):
         self.jobs = JobManager(self.settings)
         self.jobs.started.connect(self._on_started)
         self.jobs.file_started.connect(self._on_file_started)
-        self.jobs.progress.connect(lambda *_: self._poll_progress())
+        self.jobs.progress.connect(self._on_progress)
         self.jobs.finished.connect(self._on_finished)
 
         self._new_panel()
@@ -279,6 +279,7 @@ class Controller(QObject):
         """Apply a new look (Settings > Shortcut and look) right away, without restarting."""
         theme.refresh(self.settings.theme, self.settings.palette)
         icon = theme.app_icon()
+        self.app.setStyleSheet(theme.APP_QSS)
         self.app.setWindowIcon(icon)
         self.tray.setIcon(icon)
         if self.tray.contextMenu() is not None:
@@ -1162,6 +1163,10 @@ class Controller(QObject):
     def _on_file_started(self, name: str, index: int, total: int) -> None:
         self.panel.set_file(name, index, total)
 
+    def _on_progress(self, done: int, total: int) -> None:
+        self.panel.set_counts(done, total)  # a file finished: its square fills in
+        self._poll_progress()
+
     def _poll_progress(self) -> None:
         frac = self.jobs.fraction_done()
         if frac is None:
@@ -1349,6 +1354,8 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName(APP_NAME)
+    theme.refresh()  # again, now that the stylesheets' little pictures can be drawn
+    app.setStyleSheet(theme.APP_QSS)
     app.setWindowIcon(theme.app_icon())
     if not QSystemTrayIcon.isSystemTrayAvailable():
         log.error("no system tray available")

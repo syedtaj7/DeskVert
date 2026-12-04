@@ -14,15 +14,15 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QPlainTextEdit,
 
 from .. import report
 from . import theme
-from .chrome import ChromeWindow, label
+from .chrome import ChromeWindow, label, title_label
 from .fx import PillButton
 
 
 def _box_qss() -> str:
     return (f"QPlainTextEdit {{ background: {theme.rgba(theme.SURFACE)}; color: {theme.rgba(theme.TEXT)};"
-            f" border: 1px solid {theme.rgba(theme.LINE)}; border-radius: {theme.RADIUS_CONTROL}px; padding: 6px;"
+            f" border: 2px solid {theme.rgba(theme.EDGE)}; border-radius: {theme.RADIUS_CONTROL}px; padding: 6px;"
             f" font: 13px '{theme.FONT}'; selection-background-color: {theme.rgba(theme.ACCENT)}; }}"
-            f"QPlainTextEdit:focus {{ border: 1px solid {theme.rgba(theme.ACCENT)}; }}"
+            f"QPlainTextEdit:focus {{ border-color: {theme.rgba(theme.ACCENT)}; }}"
             f"QCheckBox {{ color: {theme.rgba(theme.TEXT)}; font: 13px '{theme.FONT}'; background: transparent; }}")
 
 
@@ -33,7 +33,7 @@ class ReportWindow(ChromeWindow):
         lay = QVBoxLayout(self.body)
         lay.setContentsMargins(8, 4, 8, 8)
         lay.setSpacing(8)
-        lay.addWidget(label("Report a problem", 22, QFont.Weight.Bold, display=True))
+        lay.addWidget(title_label("Report a problem", 24))
         lay.addWidget(label("Deskvert sends nothing by itself. <b>Open on GitHub</b> fills in a new issue in your "
                             "browser: you read it, change anything, and post it yourself (a free GitHub account is "
                             "needed). Your name and folders are hidden in the log below.", 13, dim=True))

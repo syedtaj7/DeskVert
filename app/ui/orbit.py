@@ -25,7 +25,7 @@ from PySide6.QtWidgets import QWidget
 
 from ..catalog import Offer
 from . import theme
-from .fx import display_family
+from .fx import display_family, heading
 
 # ---------------------------------------------------------------- what each option does (short on purpose)
 
@@ -615,21 +615,22 @@ class OrbitView(QWidget):
         c = QPointF(L / 2, L / 2)
         R = self.D / 2 * self.MAX_SCALE
         branch = bool(node.children)
-        if on:
-            p.setPen(QPen(_alpha(theme.ACCENT, 0.30), 2.0))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(c, R + 4, R + 4)
+        if on:  # the chosen one: the accent block, ink edge, hard shadow (it switches at once, never half-faded)
+            c = QPointF(c.x() - 1.5, c.y() - 1.5)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(theme.ACCENT)
-            p.drawEllipse(c, R, R)
+            p.setBrush(theme.HARD)
+            p.drawEllipse(c + QPointF(3.5, 3.5), R - 1, R - 1)
+            p.setPen(QPen(theme.EDGE, 2.0))
+            p.setBrush(theme.FILL)
+            p.drawEllipse(c, R - 1, R - 1)
         else:
-            pen = QPen(theme.DIM if branch else theme.LINE, 1.2)
+            pen = QPen(theme.EDGE if branch else _alpha(theme.TEXT, 0.45), 2.0 if branch else 1.6)
             if branch:
-                pen.setStyle(Qt.PenStyle.DashLine)
+                pen.setDashPattern([3, 2.5])
             p.setPen(pen)
-            p.setBrush(theme.SURFACE2)
-            p.drawEllipse(c, R - 0.6, R - 0.6)
-        text_c = theme.ON_ACCENT if on else theme.TEXT
+            p.setBrush(theme.SURFACE)
+            p.drawEllipse(c, R - 1, R - 1)
+        text_c = theme.ON_FILL if on else theme.TEXT
         lines, f = self._fit_label(node.label, R * 2 * 0.78)
         fm = QFontMetrics(f)
         lh = fm.height() * 0.92
@@ -637,21 +638,21 @@ class OrbitView(QWidget):
         dot_y = top - 7 * self.D / 72
         if branch:  # three little dots: there's more inside
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(theme.ON_ACCENT if on else theme.ACCENT)
+            p.setBrush(theme.ON_FILL if on else theme.ACCENT)
             for dx in (-6, 0, 6):
-                p.drawEllipse(QPointF(c.x() + dx * self.D / 72, dot_y), 1.8, 1.8)
+                p.drawRect(QRectF(c.x() + dx * self.D / 72 - 1.7, dot_y - 1.7, 3.4, 3.4))
             p.setFont(_font(9.5 * self.D / 72, QFont.Weight.DemiBold))
-            p.setPen(_alpha(theme.ON_ACCENT, 0.8) if on else theme.DIM)
+            p.setPen(_alpha(theme.ON_FILL, 0.8) if on else theme.DIM)
             p.drawText(QRectF(c.x() - R, top + lh * len(lines) - 1, 2 * R, 14), Qt.AlignmentFlag.AlignHCenter,
                        f"{len(node.children)} choices")
         elif node.tool:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(theme.ON_ACCENT if on else theme.ACCENT)
-            p.drawEllipse(QPointF(c.x(), dot_y), 3.0, 3.0)
+            p.setBrush(theme.ON_FILL if on else theme.ACCENT)
+            p.drawRect(QRectF(c.x() - 2.8, dot_y - 2.8, 5.6, 5.6))
         else:
-            p.setPen(QPen(theme.ON_ACCENT if on else theme.DIM, 1.3))
+            p.setPen(QPen(theme.ON_FILL if on else theme.DIM, 1.5))
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(QPointF(c.x(), dot_y), 2.8, 2.8)
+            p.drawRect(QRectF(c.x() - 2.6, dot_y - 2.6, 5.2, 5.2))
         p.setFont(f)
         p.setPen(text_c)
         for k, line in enumerate(lines):
@@ -659,14 +660,14 @@ class OrbitView(QWidget):
             p.drawText(QPointF(c.x() - w / 2, top + fm.ascent() * 0.92 + k * lh), line)
         if node.offer is not None and node.preset is None and real_warning(node.offer):
             wc = QPointF(c.x() + R * 0.70, c.y() - R * 0.70)
-            p.setPen(QPen(theme.BG, 2))
-            p.setBrush(theme.WARN)
+            p.setPen(QPen(theme.EDGE, 1.6))
+            p.setBrush(theme.SUN)
             p.drawEllipse(wc, 4.5, 4.5)
         if node.preset is not None:  # your preset: a small star-like accent mark
             wc = QPointF(c.x() + R * 0.70, c.y() - R * 0.70)
-            p.setPen(QPen(theme.BG, 2))
-            p.setBrush(theme.ACCENT)
-            p.drawEllipse(wc, 4.5, 4.5)
+            p.setPen(QPen(theme.EDGE, 1.6))
+            p.setBrush(theme.FILL)
+            p.drawRect(QRectF(wc.x() - 4, wc.y() - 4, 8, 8))
         p.end()
         self._planet_pix[key] = pm
         return pm
@@ -694,10 +695,13 @@ class OrbitView(QWidget):
         H = self.HUB
         pm = self._new_pix(H + 4, H + 4)
         p = self._painter(pm)
-        c = QPointF((H + 4) / 2, (H + 4) / 2)
-        p.setPen(QPen(theme.LINE, 1.2))
+        c = QPointF((H + 4) / 2 - 1.5, (H + 4) / 2 - 1.5)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(theme.HARD)
+        p.drawEllipse(c + QPointF(3, 3), H / 2 - 1, H / 2 - 1)
+        p.setPen(QPen(theme.EDGE, 2))
         p.setBrush(theme.SURFACE)
-        p.drawEllipse(c, H / 2, H / 2)
+        p.drawEllipse(c, H / 2 - 1, H / 2 - 1)
         k = self.D / 72
         f = _font(12.5 * k, QFont.Weight.Bold, display=True)
         fm = QFontMetrics(f)
@@ -720,27 +724,21 @@ class OrbitView(QWidget):
         return pm
 
     def _disc_pixmap(self) -> QPixmap:
-        """Soft shadow and the disc, drawn once at full size (it's scaled down while the web is closed)."""
+        """The disc with its ink edge and hard shadow, drawn once at full size (scaled down while the web is
+        closed)."""
         if self._disc_pix is not None:
             return self._disc_pix
-        from PySide6.QtGui import QRadialGradient
-
         S = 2 * self.E
         pm = self._new_pix(S, S)
         p = self._painter(pm)
         c = QPointF(self.E, self.E)
         R = self.DR
-        g = QRadialGradient(QPointF(c.x(), c.y() + 7), R + 20)
-        edge = R / (R + 20)
-        g.setColorAt(0.0, _alpha(theme.SHADOW, theme.SHADOW.alphaF() * 0.9))
-        g.setColorAt(edge * 0.94, _alpha(theme.SHADOW, theme.SHADOW.alphaF() * 0.8))
-        g.setColorAt(1.0, _alpha(theme.SHADOW, 0.0))
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(g)
-        p.drawEllipse(QPointF(c.x(), c.y() + 7), R + 20, R + 20)
-        p.setPen(QPen(theme.LINE, 1.2))
+        p.setBrush(theme.HARD)
+        p.drawEllipse(QPointF(c.x() + 8, c.y() + 8), R, R)
+        p.setPen(QPen(theme.EDGE, 2.4))
         p.setBrush(theme.BG)
-        p.drawEllipse(c, R, R)
+        p.drawEllipse(c, R - 1.2, R - 1.2)
         p.end()
         self._disc_pix = pm
         return pm
@@ -761,26 +759,6 @@ class OrbitView(QWidget):
             cache[k] = pm
         return pm
 
-    def _card_shadow(self, w: float, h: float) -> QPixmap:
-        """A smooth soft shadow for the side card (many faint layers, drawn once per size)."""
-        key = (round(w), round(h))
-        cache = self.__dict__.setdefault("_card_shadows", {})
-        pm = cache.get(key)
-        if pm is not None:
-            return pm
-        pad = 16
-        pm = self._new_pix(w + 2 * pad, h + 2 * pad)
-        p = self._painter(pm)
-        p.setPen(Qt.PenStyle.NoPen)
-        base = theme.SHADOW.alphaF()
-        for k in range(pad):
-            grow = pad - k
-            p.setBrush(_alpha(theme.SHADOW, base * 0.07 * (k + 1) / pad))
-            p.drawRoundedRect(QRectF(pad - grow, pad - grow, w + 2 * grow, h + 2 * grow), 12 + grow, 12 + grow)
-        p.end()
-        cache[key] = pm
-        return pm
-
     def _note_pixmap(self) -> QPixmap:
         if self._note_pix is not None:
             return self._note_pix
@@ -790,9 +768,9 @@ class OrbitView(QWidget):
         w, h = fm.horizontalAdvance(text) + 26, 24
         pm = self._new_pix(w + 2, h + 2)
         p = self._painter(pm)
-        p.setPen(QPen(theme.LINE, 1))
-        p.setBrush(_alpha(theme.BG, 0.94))
-        p.drawRoundedRect(QRectF(1, 1, w, h), h / 2, h / 2)
+        p.setPen(QPen(theme.EDGE, 2))
+        p.setBrush(theme.SURFACE)
+        p.drawRoundedRect(QRectF(1, 1, w - 1, h - 1), 3, 3)
         p.setFont(f)
         p.setPen(theme.DIM)
         p.drawText(QRectF(1, 1, w, h), Qt.AlignmentFlag.AlignCenter, text)
@@ -826,7 +804,7 @@ class OrbitView(QWidget):
         inner = W - 2 * pad
         f_tag = _font(9.5, QFont.Weight.Bold, mono=True)
         f_tag.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.8)
-        f_title = _font(19, QFont.Weight.Bold, display=True)
+        f_title = heading(19)
         f_body = _font(12.5)
         f_meta = _font(11, mono=True)
         f_small = _font(11)
@@ -861,9 +839,9 @@ class OrbitView(QWidget):
         h += pad
         pm = self._new_pix(W + 2, h + 2)
         p = self._painter(pm)
-        p.setPen(QPen(theme.LINE, 1))
+        p.setPen(QPen(theme.EDGE, 2))
         p.setBrush(theme.SURFACE)
-        p.drawRoundedRect(QRectF(0.5, 0.5, W, h), 12, 12)
+        p.drawRoundedRect(QRectF(1, 1, W - 1, h - 1), 10, 10)
         y = pad
         p.setFont(f_tag)
         p.setPen(theme.ACCENT if tag in ("TOOL", "PRESET", "GROUP") else theme.DIM)
@@ -874,17 +852,17 @@ class OrbitView(QWidget):
             cap = fmc.elidedText(cap, Qt.TextElideMode.ElideRight, int(inner * 0.62))
             cw = fmc.horizontalAdvance(cap) + 14
             r = QRectF(pad + inner - cw, y - 3, cw, 20)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(theme.SURFACE2)
-            p.drawRoundedRect(r, 10, 10)
+            p.setPen(QPen(theme.EDGE, 1.6))
+            p.setBrush(theme.SUN if tag == "PRESET" else theme.SURFACE2)
+            p.drawRoundedRect(r.adjusted(0.8, 0.8, -0.8, -0.8), 3, 3)
             p.setFont(fc)
-            p.setPen(theme.DIM)
+            p.setPen(theme.ON_FILL if tag == "PRESET" else theme.TEXT)
             p.drawText(r, Qt.AlignmentFlag.AlignCenter, cap)
         y += 13 + 6
         p.setFont(f_title)
         p.setPen(theme.TEXT)
         fmt = QFontMetrics(f_title)
-        p.drawText(QPointF(pad, y + fmt.ascent()), fmt.elidedText(title, Qt.TextElideMode.ElideRight, inner))
+        p.drawText(QPointF(pad, y + fmt.ascent()), fmt.elidedText(title.upper(), Qt.TextElideMode.ElideRight, inner))
         y += 24 + 6
         p.setFont(f_body)
         p.setPen(theme.TEXT)
@@ -1091,7 +1069,7 @@ class OrbitView(QWidget):
                 d = math.hypot(pl.x - c.x(), pl.y - c.y())
                 r0, r1 = self.HUB / 2 + 3, d - self.D / 2 * pl.s.v - 3
                 if r1 > r0:
-                    p.setPen(QPen(_alpha(theme.ACCENT, 0.85 * ra), 2))
+                    p.setPen(QPen(_alpha(theme.EDGE, 0.9 * ra), 2))
                     p.drawLine(QPointF(c.x() + math.cos(ang) * r0, c.y() + math.sin(ang) * r0),
                                QPointF(c.x() + math.cos(ang) * r1, c.y() + math.sin(ang) * r1))
             # the web: threads from the open branch to each choice, and a thread through the choices
@@ -1105,8 +1083,7 @@ class OrbitView(QWidget):
                 kids = self.ps[lo:hi]
                 for k, kp in enumerate(kids):
                     on = lo + k == self.hover or lo + k == self.sub
-                    p.setPen(QPen(_alpha(theme.ACCENT if on else theme.TEXT, (0.95 if on else 0.32) * kp.a.v),
-                                  2 if on else 1.3))
+                    p.setPen(QPen(_alpha(theme.EDGE, (0.95 if on else 0.32) * kp.a.v), 2 if on else 1.3))
                     p.drawLine(QPointF(b.x, b.y), QPointF(kp.x, kp.y))
                 pen = QPen(_alpha(theme.TEXT, 0.14 * min(kp.a.v for kp in kids)), 1.0)
                 pen.setStyle(Qt.PenStyle.DotLine)
@@ -1143,14 +1120,14 @@ class OrbitView(QWidget):
             edge_x = cx if right else cx + cw
             px = pl.x + (1 if right else -1) * (self.D / 2 * pl.s.v * scale + 2)
             p.setOpacity(ca)
-            p.setPen(QPen(_alpha(theme.ACCENT, 0.55), 1.4))
+            p.setPen(QPen(theme.EDGE, 2))
             ly = max(cy + 14, min(cy + ch - 14, pl.y))
             p.drawLine(QPointF(px, pl.y), QPointF(edge_x, ly))
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(theme.ACCENT)
-            p.drawEllipse(QPointF(edge_x, ly), 3, 3)
-            sh = self._card_shadow(cw, ch)
-            p.drawPixmap(QPointF(cx - 16, cy - 16 + 6), sh)
+            p.setBrush(theme.EDGE)
+            p.drawRect(QRectF(edge_x - 3.5, ly - 3.5, 7, 7))
+            p.setBrush(theme.HARD)  # the card's hard shadow
+            p.drawRoundedRect(QRectF(cx + 6, cy + 6, cw - 1, ch - 1), 10, 10)
             if self.card_old is not None and self.card_mix < 1:
                 p.setOpacity(ca * (1 - self.card_mix))
                 p.drawPixmap(QPointF(cx, cy), self.card_old)

@@ -24,6 +24,7 @@ from pathlib import Path
 
 from ..errors import ConversionError, VerificationError
 from ..paths import long_path
+from . import progress
 
 # Already compressed: deflating them again wastes CPU for ~0% gain.
 STORED_EXTS = {
@@ -70,11 +71,14 @@ def _write_zip(items: list[tuple[Path, str]], out: Path, notes: list[str]) -> No
     """items = [(file on disk, name inside the zip)]"""
     total = sum(os.path.getsize(long_path(p)) for p, _ in items)
     _need_space(out.parent, total)
+    packed = 0
     with zipfile.ZipFile(long_path(out), "w", allowZip64=True) as z:
         for path, name in items:
             stored = Path(name).suffix.lower() in STORED_EXTS
             z.write(long_path(path), name, compress_type=zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED,
                     compresslevel=None if stored else 6)
+            packed += os.path.getsize(long_path(path))
+            progress.report(0.75 * packed / max(1, total))  # then every file is read back
     # Read every file back: zipfile checks each CRC while reading.
     with zipfile.ZipFile(long_path(out)) as z:
         bad = z.testzip()

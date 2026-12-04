@@ -1,15 +1,15 @@
-"""Shared window frame for the tour, guide and settings: frameless, rounded,
-animated aurora backdrop, logo + title header, close button, draggable,
-fades in and out."""
+"""Shared window frame for the tour, guide and settings: frameless, paper with a
+2 px ink edge and a hard offset shadow, logo + heavy title header, window
+buttons, draggable, fades in and out."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
-from PySide6.QtWidgets import QAbstractButton, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from . import theme
-from .fx import Aurora, font
+from .fx import Aurora, font, heading, mono, paint_hard
 
 
 class _MiniLogo(QWidget):
@@ -33,7 +33,18 @@ class _CloseButton(QAbstractButton):
         self.setFixedSize(QSize(32, 32))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._hover = False
+        self._down = False
         self.set_kind(kind)
+
+    def mousePressEvent(self, e):
+        self._down = True
+        self.update()
+        super().mousePressEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        self._down = False
+        self.update()
+        super().mouseReleaseEvent(e)
 
     def set_kind(self, kind: str) -> None:
         self.kind = kind
@@ -51,12 +62,14 @@ class _CloseButton(QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if self._hover:
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(theme.HOVER)
-            p.drawEllipse(QRectF(2, 2, 28, 28))
-        pen = QPen(theme.TEXT if self._hover else theme.DIM, 1.6)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        if self._hover:  # a small tactile key appears under the pointer; it goes in when pressed
+            shift = 1.5 if self._down else -1.0
+            box = QRectF(3, 3, 24, 24).translated(shift, shift)
+            paint_hard(p, box, theme.RADIUS_CONTROL, theme.SUN if self.kind == "close" else theme.FILL,
+                       0.8 if self._down else 3.0)
+            p.translate(shift - 1, shift - 1)
+        pen = QPen(theme.ON_FILL if self._hover else theme.TEXT, 2.0)
+        pen.setCapStyle(Qt.PenCapStyle.SquareCap)
         p.setPen(pen)
         if self.kind == "min":
             p.drawLine(QPointF(11, 16), QPointF(21, 16))
@@ -95,12 +108,7 @@ class ChromeWindow(QWidget):
 
         outer = self._outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 20, 20, 20)
-        self.frame = Aurora()
-        shadow = QGraphicsDropShadowEffect(self.frame)
-        shadow.setBlurRadius(44)
-        shadow.setOffset(0, 10)
-        shadow.setColor(theme.SHADOW)
-        self.frame.setGraphicsEffect(shadow)
+        self.frame = Aurora()  # its hard shadow is painted by this window (paintEvent)
         outer.addWidget(self.frame)
 
         lay = QVBoxLayout(self.frame)
@@ -109,8 +117,8 @@ class ChromeWindow(QWidget):
         head = QHBoxLayout()
         head.setSpacing(10)
         head.addWidget(_MiniLogo())
-        name = QLabel(title)
-        name.setFont(font(13, QFont.Weight.DemiBold))
+        name = QLabel(title.upper())
+        name.setFont(heading(14))
         name.setStyleSheet(f"color: {theme.rgba(theme.TEXT)}; background: transparent;")
         head.addWidget(name)
         head.addStretch(1)
@@ -127,6 +135,18 @@ class ChromeWindow(QWidget):
         self.body = QWidget()
         self.body.setStyleSheet("background: transparent;")
         lay.addWidget(self.body, 1)
+
+    def paintEvent(self, _):
+        """The hard shadow under the window: the same 8 px offset block the website's big cards cast."""
+        if self._maxed:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(theme.HARD)
+        g = QRectF(self.frame.geometry()).adjusted(1, 1, -1, -1).translated(8, 8)
+        p.drawRoundedRect(g, theme.RADIUS_CARD, theme.RADIUS_CARD)
+        p.end()
 
     # ------------------------------------------------------------- show / close
     def present(self):
@@ -220,6 +240,20 @@ class ChromeWindow(QWidget):
             self.close()
         else:
             super().keyPressEvent(e)
+
+
+def title_label(text: str, px: float = 24) -> QLabel:
+    """A page title in the website's way: heavy and upper-case."""
+    lab = label(text.upper(), px, wrap=True)
+    lab.setFont(heading(px))
+    return lab
+
+
+def eyebrow(text: str) -> QLabel:
+    """A small mono label above a title ("01 / GENERAL")."""
+    lab = label(text.upper(), 11, dim=True, wrap=False)
+    lab.setFont(mono(11))
+    return lab
 
 
 def label(text: str, px: float = 13, weight=QFont.Weight.Normal, dim: bool = False, wrap: bool = True,

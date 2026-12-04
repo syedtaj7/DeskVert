@@ -1,14 +1,16 @@
-"""Deskvert's visual system: one neutral base, ONE accent, no gradients, no glows.
+"""Deskvert's visual system, the same tactile look as the website: paper and ink.
 
 Rules (keep them consistent everywhere):
-- Color: neutrals for surfaces and text, a single accent for "the thing to act
-  on" (selected slice, primary button, progress, toggles). Status colors
-  (warning / error / success) only for real status.
-- Shape: windows and cards 12 px, buttons and inputs 8 px, toggles and
-  segmented controls fully rounded. Nothing else.
-- Depth: flat surfaces separated by 1 px hairlines; one soft shadow under
-  floating windows only.
-- Type: Segoe UI Variable (Windows' own), hierarchy from weight and color.
+- Color: warm paper surfaces, ink text and edges, ONE accent. The accent comes
+  in two strengths: ACCENT (text-safe: links, small marks) and FILL (big blocks:
+  primary buttons, progress, the chosen option) with ON_FILL ink on top. SUN is
+  the one highlight (a stamp, a badge). Status colors only for real status.
+- Shape: windows and cards 10 px, buttons and inputs 6 px, tags 3 px. Edges are
+  2 px of ink (EDGE).
+- Depth: no blur. Things that float or can be pressed cast a hard, offset
+  shadow (HARD, 2 to 8 px down-right). Pointing lifts them, pressing pushes
+  them in until the shadow is almost gone.
+- Type: Segoe UI; headings heavy (Black), labels and numbers in a mono face.
 
 Palettes: "verdant" (green, the default), "signal" (warm orange), "native"
 (your Windows accent color). Light/dark follows Windows unless set in settings.
@@ -84,51 +86,111 @@ def rgba(c: QColor) -> str:
     return f"rgba({c.red()}, {c.green()}, {c.blue()}, {c.alpha()})"
 
 
+def mix_colors(a: QColor, b: QColor, t: float) -> QColor:
+    return QColor(int(a.red() + (b.red() - a.red()) * t), int(a.green() + (b.green() - a.green()) * t),
+                  int(a.blue() + (b.blue() - a.blue()) * t))
+
+
+MONO = "Consolas"  # labels, numbers and tags (Windows' own mono face)
+
+
+def _glyphs(dark: bool) -> tuple[str, str]:
+    """Small pictures the stylesheets need (a check mark, a down arrow), drawn in ink once per look.
+    Qt stylesheets take them as files; they're made in a temporary folder, never next to the app."""
+    import tempfile
+
+    from PySide6.QtGui import QGuiApplication, QImage
+
+    folder = os.path.join(tempfile.gettempdir(), "Deskvert-look")
+    check = os.path.join(folder, f"check-{'d' if dark else 'l'}.png").replace("\\", "/")
+    arrow = os.path.join(folder, f"arrow-{'d' if dark else 'l'}.png").replace("\\", "/")
+    if QGuiApplication.instance() is None:
+        return check, arrow  # nothing can be drawn yet; refresh() runs again once the app exists
+    try:
+        os.makedirs(folder, exist_ok=True)
+        for path, kind, color in ((check, "check", QColor(0x11, 0x11, 0x11)),
+                                  (arrow, "arrow", QColor(0xDE, 0xDA, 0xD1) if dark else QColor(0x24, 0x23, 0x1F))):
+            img = QImage(40, 40, QImage.Format.Format_ARGB32)
+            img.fill(Qt.GlobalColor.transparent)
+            p = QPainter(img)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            pen = QPen(color, 7)
+            pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+            p.setPen(pen)
+            if kind == "check":
+                p.drawPolyline([QPointF(8, 21), QPointF(17, 30), QPointF(33, 11)])
+            else:
+                p.drawPolyline([QPointF(7, 13), QPointF(20, 27), QPointF(33, 13)])
+            p.end()
+            img.save(path)
+    except OSError:
+        pass
+    return check, arrow
+
+
 def _compute(mode: str, palette: str) -> dict:
     """Every color and stylesheet for one look (light or dark, one palette)."""
     DARK = mode == "dark"
     PALETTE = palette
+    CHECK_PNG, ARROW_PNG = _glyphs(DARK)
 
-    # ---------------------------------------------------------------- neutrals
+    # ---------------------------------------------------------------- paper & ink
     if DARK:
-        BG = QColor(18, 18, 20)            # window background
-        SURFACE = QColor(28, 28, 32)       # cards, rows, inputs
-        SURFACE2 = QColor(38, 38, 43)      # wheel slices, chips
-        LINE = QColor(255, 255, 255, 20)   # hairlines
-        TEXT = QColor(240, 240, 238)
-        DIM = QColor(150, 150, 158)
-        HOVER = QColor(255, 255, 255, 12)
-        TRACK = QColor(48, 48, 54)
-        SHADOW = QColor(0, 0, 0, 140)
+        BG = QColor(0x1B, 0x1B, 0x1A)       # window background
+        SURFACE = QColor(0x24, 0x24, 0x22)  # cards, rows, inputs
+        SURFACE2 = QColor(0x2E, 0x2E, 0x2B) # wells, chips, tracks
+        TEXT = QColor(0xDE, 0xDA, 0xD1)     # ink (on dark paper, light ink)
+        DIM = QColor(0xA7, 0xA2, 0x97)
+        HARD = QColor(0x8F, 0x8A, 0x80)     # the hard offset shadow
+        SHADOW = QColor(0, 0, 0, 140)       # (soft shadows that remain, e.g. under pictures)
     else:
-        BG = QColor(250, 250, 249)
-        SURFACE = QColor(255, 255, 255)
-        SURFACE2 = QColor(241, 241, 239)
-        LINE = QColor(24, 24, 27, 22)
-        TEXT = QColor(24, 24, 27)
-        DIM = QColor(104, 104, 112)
-        HOVER = QColor(24, 24, 27, 10)
-        TRACK = QColor(228, 228, 231)
-        SHADOW = QColor(24, 24, 27, 46)
+        BG = QColor(0xEE, 0xEA, 0xE1)
+        SURFACE = QColor(0xF8, 0xF6, 0xF0)
+        SURFACE2 = QColor(0xE3, 0xDD, 0xD1)
+        TEXT = QColor(0x24, 0x23, 0x1F)
+        DIM = QColor(0x57, 0x53, 0x4A)
+        HARD = QColor(0x33, 0x31, 0x2C)
+        SHADOW = QColor(0x24, 0x23, 0x1F, 46)
+    INK = EDGE = TEXT
+    LINE = QColor(TEXT.red(), TEXT.green(), TEXT.blue(), 52 if DARK else 48)    # quiet dividers
+    HOVER = QColor(TEXT.red(), TEXT.green(), TEXT.blue(), 18 if DARK else 14)
+    TRACK = SURFACE2
+    SUN = QColor(0xE0, 0xC4, 0x5E) if DARK else QColor(0xF6, 0xD8, 0x6B)
+    ON_FILL = QColor(0x11, 0x11, 0x11)
 
     # ---------------------------------------------------------------- accent
     if PALETTE == "native":
-        ACCENT = _windows_accent()
-        if DARK and _luminance(ACCENT) < 0.18:
-            ACCENT = ACCENT.lighter(150)  # Windows itself uses a lighter accent shade on dark
-    elif PALETTE == "verdant":
-        ACCENT = QColor(52, 190, 132) if DARK else QColor(22, 128, 86)
-    else:  # "signal"
-        ACCENT = QColor(240, 122, 72) if DARK else QColor(201, 82, 32)
+        win = _windows_accent()
+        ACCENT = QColor(win)
+        for _ in range(12):  # text-safe on the paper
+            if contrast(ACCENT, BG) >= 4.5:
+                break
+            ACCENT = ACCENT.lighter(115) if DARK else ACCENT.darker(115)
+        FILL = QColor(win)
+        for _ in range(12):  # a light block that ink reads well on
+            if contrast(FILL, ON_FILL) >= 7:
+                break
+            FILL = FILL.lighter(112)
+        FILL_2 = mix_colors(FILL, SURFACE, 0.55)
+    elif PALETTE == "signal":
+        ACCENT = QColor(0xF2, 0x9A, 0x6E) if DARK else QColor(0xA8, 0x45, 0x16)
+        FILL = QColor(0xE8, 0x8A, 0x5C) if DARK else QColor(0xF6, 0xA8, 0x7C)
+        FILL_2 = QColor(0x7F, 0x4A, 0x30) if DARK else QColor(0xF9, 0xD3, 0xBC)
+    else:  # "verdant": the website's green
+        ACCENT = QColor(0x80, 0xE2, 0xB2) if DARK else QColor(0x11, 0x70, 0x4A)
+        FILL = QColor(0x5F, 0xC9, 0x95) if DARK else QColor(0x7F, 0xDC, 0xAB)
+        FILL_2 = QColor(0x3F, 0x7F, 0x61) if DARK else QColor(0xB9, 0xEC, 0xCF)
 
     ON_ACCENT = QColor(18, 18, 20) if contrast(ACCENT, QColor(18, 18, 20)) >= contrast(ACCENT, QColor(255, 255, 255)) \
         else QColor(255, 255, 255)
     ACCENT_HOVER = ACCENT.lighter(112) if DARK else ACCENT.darker(110)
     ACCENT_SOFT = QColor(ACCENT.red(), ACCENT.green(), ACCENT.blue(), 34 if DARK else 26)
+    FILL_HOVER = FILL.lighter(106)
 
     # Status colors: only for real status, never decoration.
     WARN = QColor(222, 164, 54) if DARK else QColor(161, 98, 7)
-    ERROR = QColor(236, 92, 84) if DARK else QColor(200, 40, 40)
+    ERROR = QColor(236, 92, 84) if DARK else QColor(190, 38, 38)
     SUCCESS = QColor(70, 192, 126) if DARK else QColor(21, 128, 61)
     if PALETTE == "verdant":
         SUCCESS = ACCENT  # one green, not two
@@ -140,63 +202,97 @@ def _compute(mode: str, palette: str) -> dict:
     CENTER = BG
     BORDER = LINE
 
-    RADIUS_CARD = 12
-    RADIUS_CONTROL = 8
+    RADIUS_CARD = 10
+    RADIUS_CONTROL = 6
+    RADIUS_TAG = 3
+    BW = 2  # edge width
 
+    def q(c: QColor) -> str:
+        return rgba(c)
 
-
+    # A pressable thing: 2 px ink edge, the right and bottom edges thicker in the shadow color (the hard
+    # shadow). Pointing lifts it (thicker shadow); pressing pushes it in (thin shadow, face moved down-right).
+    # Margin + edges add up to the same on every state, so nothing around it moves.
+    press = (f"border-style: solid; border-color: {q(EDGE)} {q(HARD)} {q(HARD)} {q(EDGE)};"
+             f" border-width: 2px 4px 4px 2px; margin: 1px 0 0 1px;")
+    lift = "border-width: 2px 5px 5px 2px; margin: 0;"
+    push = "border-width: 2px; margin: 3px 0 0 3px;"
 
     CARD_QSS = f"""
     QFrame#card {{
-        background: {rgba(BG)};
-        border: 1px solid {rgba(LINE)};
+        background: {q(SURFACE)};
+        border: 2px solid {q(EDGE)};
         border-radius: {RADIUS_CARD}px;
     }}
-    QLabel {{ color: {rgba(TEXT)}; font-family: '{FONT}'; }}
-    QLabel#title {{ font-size: 13px; font-weight: 600; }}
-    QLabel#big {{ font-size: 15px; font-weight: 600; }}
-    QLabel#sub, QLabel#hint {{ color: {rgba(DIM)}; font-size: 11px; }}
-    QLabel#warn {{ color: {rgba(WARN)}; font-size: 11px; }}
-    QLabel#error {{ color: {rgba(ERROR)}; font-size: 12px; }}
+    QLabel {{ color: {q(TEXT)}; font-family: '{FONT}'; }}
+    QLabel#title {{ font-size: 14px; font-weight: 800; }}
+    QLabel#big {{ font-size: 15px; font-weight: 900; }}
+    QLabel#sub, QLabel#hint {{ color: {q(DIM)}; font-size: 11px; }}
+    QLabel#warn {{ color: {q(WARN)}; font-size: 11px; }}
+    QLabel#error {{ color: {q(ERROR)}; font-size: 12px; }}
+    QLabel#mono {{ color: {q(DIM)}; font: 700 11px '{MONO}'; }}
     QLineEdit {{
-        background: {rgba(SURFACE)}; color: {rgba(TEXT)};
-        border: 1px solid {rgba(LINE)}; border-radius: {RADIUS_CONTROL}px;
-        padding: 7px 10px; font: 13px '{FONT}'; selection-background-color: {rgba(ACCENT)};
-        selection-color: {rgba(ON_ACCENT)};
+        background: {q(SURFACE)}; color: {q(TEXT)};
+        border: 2px solid {q(EDGE)}; border-radius: {RADIUS_CONTROL}px;
+        padding: 6px 9px; font: 13px '{FONT}'; selection-background-color: {q(FILL)};
+        selection-color: {q(ON_FILL)};
     }}
-    QLineEdit:focus {{ border: 1px solid {rgba(ACCENT)}; }}
+    QLineEdit:focus {{ border-color: {q(ACCENT)}; background: {q(BG if DARK else SURFACE)}; }}
+    QLineEdit:disabled {{ color: {q(DIM)}; border-color: {q(LINE)}; }}
     QListWidget {{ background: transparent; border: none; outline: none; }}
     QPushButton {{
-        background: {rgba(SURFACE)}; color: {rgba(TEXT)}; border: 1px solid {rgba(LINE)};
-        border-radius: {RADIUS_CONTROL}px; padding: 6px 14px; font: 600 12px '{FONT}';
+        background: {q(SURFACE)}; color: {q(TEXT)}; {press}
+        border-radius: {RADIUS_CONTROL}px; padding: 5px 13px; font: 700 12px '{FONT}';
     }}
-    QPushButton:hover {{ background: {rgba(SURFACE2)}; }}
-    QPushButton#primary {{ background: {rgba(ACCENT)}; color: {rgba(ON_ACCENT)}; border: none; }}
-    QPushButton#primary:hover {{ background: {rgba(ACCENT_HOVER)}; }}
-    QPushButton#flat {{ background: transparent; border: none; color: {rgba(DIM)}; padding: 4px 8px; }}
-    QPushButton#flat:hover {{ color: {rgba(TEXT)}; }}
-    QCheckBox, QComboBox {{ color: {rgba(TEXT)}; font: 12px '{FONT}'; }}
-    QComboBox {{ background: {rgba(SURFACE)}; border: 1px solid {rgba(LINE)}; border-radius: {RADIUS_CONTROL}px;
-                 padding: 5px 10px; }}
-    QComboBox QAbstractItemView {{ background: {rgba(SURFACE)}; color: {rgba(TEXT)};
-                                   selection-background-color: {rgba(ACCENT)}; selection-color: {rgba(ON_ACCENT)}; }}
-    QSlider::groove:horizontal {{ height: 4px; background: {rgba(TRACK)}; border-radius: 2px; }}
-    QSlider::sub-page:horizontal {{ background: {rgba(ACCENT)}; border-radius: 2px; }}
-    QSlider::handle:horizontal {{ background: {rgba(TEXT)}; width: 14px; height: 14px; margin: -5px 0; border-radius: 7px; }}
+    QPushButton:hover {{ background: {q(SURFACE2)}; {lift} }}
+    QPushButton:pressed {{ {push} }}
+    QPushButton:disabled {{ color: {q(DIM)}; border-color: {q(LINE)}; }}
+    QPushButton#primary {{ background: {q(FILL)}; color: {q(ON_FILL)}; }}
+    QPushButton#primary:hover {{ background: {q(FILL_HOVER)}; }}
+    QPushButton#flat {{ background: transparent; border: none; margin: 0; color: {q(DIM)}; padding: 4px 8px; }}
+    QPushButton#flat:hover {{ color: {q(TEXT)}; text-decoration: underline; }}
+    QCheckBox, QRadioButton, QComboBox {{ color: {q(TEXT)}; font: 12px '{FONT}'; }}
+    QCheckBox::indicator, QRadioButton::indicator {{ width: 14px; height: 14px; border: 2px solid {q(EDGE)};
+                                                    background: {q(SURFACE)}; }}
+    QCheckBox::indicator {{ border-radius: {RADIUS_TAG}px; }}
+    QRadioButton::indicator {{ border-radius: 9px; }}
+    QCheckBox::indicator:checked, QRadioButton::indicator:checked {{ background: {q(FILL)}; }}
+    QCheckBox::indicator:checked {{ image: url({CHECK_PNG}); }}
+    QComboBox {{ background: {q(SURFACE)}; {press} border-radius: {RADIUS_CONTROL}px; padding: 4px 10px;
+                 font-weight: 600; }}
+    QComboBox:hover {{ background: {q(SURFACE2)}; }}
+    QComboBox::drop-down {{ border: none; width: 22px; }}
+    QComboBox::down-arrow {{ image: url({ARROW_PNG}); width: 10px; height: 10px; }}
+    QComboBox QAbstractItemView {{ background: {q(SURFACE)}; color: {q(TEXT)}; border: 2px solid {q(EDGE)};
+                                   outline: none; selection-background-color: {q(FILL)};
+                                   selection-color: {q(ON_FILL)}; }}
+    QSlider::groove:horizontal {{ height: 6px; background: {q(SURFACE2)}; border: 2px solid {q(EDGE)};
+                                  border-radius: 5px; }}
+    QSlider::sub-page:horizontal {{ background: {q(FILL)}; border: 2px solid {q(EDGE)}; border-radius: 5px; }}
+    QSlider::handle:horizontal {{ background: {q(SURFACE)}; border: 2px solid {q(EDGE)}; width: 12px;
+                                  margin: -6px 0; border-radius: {RADIUS_TAG}px; }}
+    QSlider::handle:horizontal:hover {{ background: {q(SUN)}; }}
     QScrollArea {{ background: transparent; border: none; }}
-    QScrollBar:vertical {{ background: transparent; width: 8px; margin: 2px; }}
-    QScrollBar::handle:vertical {{ background: {rgba(LINE)}; border-radius: 4px; min-height: 30px; }}
+    QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+    QScrollBar::handle:vertical {{ background: {q(DIM)}; border-radius: {RADIUS_TAG}px; min-height: 30px; }}
+    QScrollBar::handle:vertical:hover {{ background: {q(TEXT)}; }}
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+    QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
     """
 
     MENU_QSS = f"""
-    QMenu {{ background: {rgba(SURFACE)}; color: {rgba(TEXT)}; border: 1px solid {rgba(LINE)};
-             border-radius: {RADIUS_CONTROL}px; padding: 5px; font: 12px '{FONT}'; }}
-    QMenu::item {{ padding: 7px 26px 7px 12px; border-radius: 6px; }}
-    QMenu::item:selected {{ background: {rgba(HOVER if DARK else SURFACE2)}; }}
-    QMenu::item:disabled {{ color: {rgba(DIM)}; }}
+    QMenu {{ background: {q(SURFACE)}; color: {q(TEXT)}; border: 2px solid {q(EDGE)};
+             border-radius: {RADIUS_CONTROL}px; padding: 4px; font: 600 12px '{FONT}'; }}
+    QMenu::item {{ padding: 7px 26px 7px 12px; border-radius: {RADIUS_TAG}px; }}
+    QMenu::item:selected {{ background: {q(FILL)}; color: {q(ON_FILL)}; }}
+    QMenu::item:disabled {{ color: {q(DIM)}; }}
     QMenu::indicator {{ width: 14px; height: 14px; }}
-    QMenu::separator {{ height: 1px; background: {rgba(LINE)}; margin: 4px 8px; }}
+    QMenu::separator {{ height: 2px; background: {q(LINE)}; margin: 4px 8px; }}
+    """
+
+    APP_QSS = f"""
+    QToolTip {{ background: {q(SURFACE)}; color: {q(TEXT)}; border: 2px solid {q(EDGE)};
+                border-radius: {RADIUS_TAG}px; padding: 4px 7px; font: 12px '{FONT}'; }}
     """
     return {k: v for k, v in locals().items() if k.isupper()}
 
@@ -207,6 +303,16 @@ def refresh(theme_choice: str | None = None, palette: str | None = None) -> None
     mode = _mode(theme_choice)
     pal = palette or os.environ.get("DESKVERT_PALETTE") or _settings_value("palette", "verdant")
     globals().update(_compute(mode, pal), MODE=mode)
+
+
+def tile_qss(name: str, fill: QColor | None = None, shadow: int = 4) -> str:
+    """A tactile card for a QFrame with this object name: paper, a 2 px ink edge and a hard shadow (the right
+    and bottom edges, thicker and in the shadow color)."""
+    g = globals()
+    return (f"QFrame#{name} {{ background: {rgba(fill or g['SURFACE'])}; border-style: solid;"
+            f" border-width: 2px {shadow}px {shadow}px 2px;"
+            f" border-color: {rgba(g['EDGE'])} {rgba(g['HARD'])} {rgba(g['HARD'])} {rgba(g['EDGE'])};"
+            f" border-radius: {g['RADIUS_CARD']}px; }}")
 
 
 refresh()

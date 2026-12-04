@@ -18,6 +18,7 @@ from pathlib import Path
 
 from ..errors import ConversionError, VerificationError
 from ..paths import long_path
+from . import progress
 
 AUDIO_EXTS = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".wma", ".ogg", ".opus", ".alac", ".m4b", ".aif", ".aiff",
               ".amr", ".3ga"}
@@ -172,7 +173,12 @@ async def _transcode(src: Path, out: Path, fmt: str, quality: str, trim: tuple[f
         if reason == TranscodeFailureReason.INVALID_PROFILE:
             raise ConversionError("Windows can't make this kind of file on this PC.")
         raise ConversionError("Windows couldn't read this file; it may be damaged or have no sound.")
-    await prep.transcode_async()
+    op = prep.transcode_async()
+    try:  # Windows says how far it is (0..100): the card shows it
+        op.progress = lambda _op, pct: progress.report(0.03 + 0.87 * float(pct) / 100)
+    except Exception:  # noqa: BLE001 - without it the card still shows the work going on
+        pass
+    await op
 
 
 def _flac_seconds(path: Path) -> float:

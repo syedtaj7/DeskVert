@@ -14,7 +14,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPixmap
 
 from . import theme
-from .fx import Clock, clamp, ease_in_out, ease_out, font, mix, phase, with_alpha
+from .fx import Clock, clamp, ease_in_out, ease_out, font, heading, mono, paint_hard, phase, with_alpha
 
 
 @dataclass
@@ -135,14 +135,14 @@ class FormatMap(Clock):
         self.cycle_from = 0.0
         self._static: QPixmap | None = None
         self._static_key = None
-        self.f_big = font(34, QFont.Weight.Bold, display=True)
+        self.f_big = heading(34)
         self.f_cap = font(11)
         self.f_row = font(13, QFont.Weight.DemiBold)
-        self.f_row_n = font(11)
-        self.f_head = font(26, QFont.Weight.Bold, display=True)
+        self.f_row_n = mono(11)
+        self.f_head = heading(24)
         self.f_tag = font(13)
-        self.f_num = font(28, QFont.Weight.Bold, display=True)
-        self.f_label = font(11, QFont.Weight.Bold)
+        self.f_num = heading(28)
+        self.f_label = mono(11)
         self.f_chip = font(11.5, QFont.Weight.DemiBold)
 
     def restart(self):
@@ -317,26 +317,26 @@ class FormatMap(Clock):
         for i, world in enumerate(self.worlds):
             r = self._row_rect(i)
             on = i == self.sel
-            if on or i == self.hover:
+            if on:  # a tactile block, like the website's chosen tab
+                paint_hard(p, r.adjusted(0, 0, -3, -2), theme.RADIUS_CONTROL, theme.FILL, lift=3)
+                p.setPen(Qt.PenStyle.NoPen)  # the marker's track; _paint_live fills it as this kind's time runs
+                p.setBrush(with_alpha(theme.ON_FILL, 0.22))
+                p.drawRect(self._marker(r))
+            elif i == self.hover:
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(with_alpha(theme.ACCENT, 0.13) if on else theme.HOVER)
-                p.drawRoundedRect(r, 7, 7)
-            if on:  # the marker's track; _paint_live fills it as this kind's time runs
-                p.setBrush(with_alpha(theme.ACCENT, 0.3))
-                p.drawRoundedRect(self._marker(r), 2, 2)
+                p.setBrush(theme.HOVER)
+                p.drawRoundedRect(r.adjusted(0, 0, -3, -2), theme.RADIUS_CONTROL, theme.RADIUS_CONTROL)
             self._mini_icon(p, QRectF(r.left() + 13, r.center().y() - 7, 11, 14), self._color(i))
             p.setFont(self.f_row)
-            p.setPen(theme.ACCENT if on else theme.TEXT)
+            p.setPen(theme.ON_FILL if on else theme.TEXT)
             p.drawText(r.adjusted(32, 0, -70, 0), Qt.AlignmentFlag.AlignVCenter, world.title)
             p.setFont(self.f_row_n)
-            p.setPen(theme.ACCENT if on else theme.DIM)
-            p.drawText(r.adjusted(0, 0, -10, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
+            p.setPen(theme.ON_FILL if on else theme.DIM)
+            p.drawText(r.adjusted(0, 0, -13, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
                        f"{len(world.exts)} → {len(world.actions)}")
         # the story's frame (the story itself moves, so _paint_live draws it)
         sr = self._story_rect()
-        p.setPen(QPen(theme.LINE, 1))
-        p.setBrush(theme.SURFACE)
-        p.drawRoundedRect(sr, 14, 14)
+        paint_hard(p, sr, theme.RADIUS_CARD, theme.SURFACE, lift=5)
         # the chosen kind: title, what it is, its numbers
         a = ease_out(k)
         hx = sr.right() + 24
@@ -346,7 +346,7 @@ class FormatMap(Clock):
         self._mini_icon(p, QRectF(hx, 8, 22, 28), self._color(self.sel))
         p.setFont(self.f_head)
         p.setPen(theme.TEXT)
-        p.drawText(QRectF(hx + 34, 2, hw - 34, 40), Qt.AlignmentFlag.AlignVCenter, w.title)
+        p.drawText(QRectF(hx + 34, 2, hw - 34, 40), Qt.AlignmentFlag.AlignVCenter, w.title.upper())
         p.setFont(self.f_tag)
         p.setPen(theme.DIM)
         p.drawText(QRectF(hx, 46, hw, 40), int(Qt.AlignmentFlag.AlignTop.value) | int(Qt.TextFlag.TextWordWrap.value),
@@ -381,20 +381,17 @@ class FormatMap(Clock):
     def _chip(self, p: QPainter, r: QRectF, word: str, out: bool, a: float, more: bool = False) -> None:
         p.save()
         p.setOpacity(p.opacity() * a)
+        face = r.adjusted(1, 1, -3, -3)  # room for the hard shadow inside the chip's slot
         if more:
-            p.setPen(QPen(theme.LINE, 1, Qt.PenStyle.DashLine))
+            p.setPen(QPen(theme.DIM, 1.4, Qt.PenStyle.DashLine))
             p.setBrush(Qt.BrushStyle.NoBrush)
-        elif out:
-            p.setPen(QPen(with_alpha(theme.ACCENT, 0.5), 1.1))
-            p.setBrush(mix(theme.SURFACE, theme.ACCENT, 0.08))
-        else:
-            p.setPen(QPen(theme.LINE, 1.1))
-            p.setBrush(theme.SURFACE)
-        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+            p.drawRoundedRect(face, theme.RADIUS_TAG, theme.RADIUS_TAG)
+        else:  # results are the green the website uses for what you get; inputs are paper
+            paint_hard(p, face, theme.RADIUS_TAG, theme.FILL if out else theme.SURFACE, lift=2, width=1.6)
+        r = face
         p.setFont(self.f_chip)
         fm = QFontMetricsF(self.f_chip)
-        readable = theme.contrast(theme.ACCENT, theme.SURFACE) >= 4.5
-        p.setPen(theme.DIM if more else (theme.ACCENT if out and readable else theme.TEXT))
+        p.setPen(theme.DIM if more else (theme.ON_FILL if out else theme.TEXT))
         p.drawText(r, Qt.AlignmentFlag.AlignCenter, fm.elidedText(word, Qt.TextElideMode.ElideRight, r.width() - 14))
         p.restore()
 
@@ -420,9 +417,9 @@ class FormatMap(Clock):
         m = self._marker(self._row_rect(self.sel))
         done = 1.0 if (self.pinned or self.inside) else clamp((t - self.cycle_from) / self.CYCLE)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(theme.ACCENT)
-        p.drawRoundedRect(QRectF(m.left(), m.top(), m.width(), max(m.width(), m.height() * done)), 2, 2)
+        p.setBrush(theme.ON_FILL)
+        p.drawRect(QRectF(m.left(), m.top(), m.width(), max(m.width(), m.height() * done)))
 
     @staticmethod
     def _marker(r: QRectF) -> QRectF:
-        return QRectF(r.left() + 1, r.top() + 4, 4, r.height() - 8)
+        return QRectF(r.left() + 6, r.top() + 7, 4, r.height() - 16)

@@ -40,17 +40,17 @@ class UpdatePanel(QFrame):
         super().__init__(parent)
         self.setObjectName("upd")
         self.setStyleSheet(
-            f"QFrame#upd {{ background: {theme.rgba(theme.SURFACE)}; border: 1px solid {theme.rgba(theme.LINE)};"
-            f" border-radius: 14px; }}"
+            theme.tile_qss("upd", shadow=4) +
             f"QLabel {{ color: {theme.rgba(theme.TEXT)}; background: transparent; border: none; }}"
             f"QLabel#dim {{ color: {theme.rgba(theme.DIM)}; }}"
-            f"QProgressBar {{ background: {theme.rgba(theme.TRACK)}; border: none; border-radius: 3px; }}"
-            f"QProgressBar::chunk {{ background: {theme.rgba(theme.ACCENT)}; border-radius: 3px; }}")
+            f"QProgressBar {{ background: {theme.rgba(theme.TRACK)}; border: 2px solid {theme.rgba(theme.EDGE)};"
+            f" border-radius: 4px; }}"
+            f"QProgressBar::chunk {{ background: {theme.rgba(theme.FILL)}; border-radius: 2px; }}")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 14, 18, 14)
         lay.setSpacing(6)
         self.title = QLabel()
-        self.title.setStyleSheet("font-size: 15px; font-weight: 600;")
+        self.title.setStyleSheet("font-size: 15px; font-weight: 800;")
         self.text = QLabel()
         self.text.setObjectName("dim")
         self.text.setWordWrap(True)

@@ -1,8 +1,21 @@
 # Changelog
 
-## Unreleased
+## 1.17.0
 
-Fixes from a full read of the code:
+### A new look, and a progress card that tells the truth
+
+- **Real progress:** the card at the bottom of the screen now follows the conversion itself: pages drawn, the share
+  of a recording converted, bytes packed into a ZIP, files finished in a batch. It never goes backwards and never
+  says 100 % before the new file is really saved. It also says which file it's on ("FILE 4 / 7") and about how long
+  is left.
+- **A livelier card:** it bounces up from the bottom, the bar's stripes slide while it works, a batch shows one
+  square per file that fills in as each one finishes, and a finished file gets a stamp with how much smaller it got.
+  Point at the bar for the exact percentage. With Reduce motion on, it all stays still.
+- **The website's design, everywhere:** Settings, the picker, the welcome tour, the guide, History, Details, Report
+  a problem and the update window now share the website's look: paper and ink colours, bold outlines, solid
+  shadows, buttons that press in, and heavy headings. Light and dark both.
+
+### Fixes from a full read of the code
 
 - **Contacts (vCard):** a contact whose photo ended in "=" (common in iPhone exports) swallowed the next line,
   often the contact's last, so the whole contact went missing.

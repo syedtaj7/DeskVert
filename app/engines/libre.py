@@ -18,6 +18,7 @@ from pathlib import Path
 
 from ..errors import ConversionError, VerificationError
 from ..paths import long_path
+from . import progress
 
 CREATE_NO_WINDOW = 0x08000000
 _found: list = []
@@ -179,6 +180,7 @@ def convert(src: Path, out: Path, fmt: str, kind: str, notes: list[str]) -> None
                 pix = page.get_pixmap(dpi=150)
                 target = Path(long_path(out)) / f"Slide {i}.{fmt}"
                 pix.save(str(target)) if fmt == "png" else pix.pil_save(str(target), "JPEG", quality=90)
+                progress.step(i, d.page_count, 0.5, 0.9)  # the first half was making the PDF
             n = d.page_count
         if n < 1:
             raise VerificationError("no slides came out")

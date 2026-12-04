@@ -14,6 +14,7 @@ from pathlib import Path
 
 from ..errors import ConversionError, VerificationError
 from ..paths import long_path
+from . import progress
 
 
 def sha256(path: Path, progress=None) -> str:
@@ -40,15 +41,10 @@ def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
         raise ConversionError(f"Unknown checksum: {fmt}")
     total = sum(os.path.getsize(long_path(p)) for p in sources) or 1
     done = [0]
-    prog = opts.get("_progress_file")
 
     def step(n: int) -> None:
         done[0] += n
-        if prog and done[0] % (64 << 20) < n:  # now and then
-            try:
-                Path(prog).write_text(f"{min(0.99, done[0] / total / 2):.3f}")
-            except OSError:
-                pass
+        progress.report(done[0] / total / 2)  # every file is read twice
 
     hashes = [sha256(p, step) for p in sources]
     names = _names(sources, opts.get("_roots") or [])

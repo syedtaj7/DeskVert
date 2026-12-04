@@ -6,20 +6,20 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, QVariantAnimation, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter
+from PySide6.QtGui import QFont, QPainter
 from PySide6.QtWidgets import (QGraphicsOpacityEffect, QHBoxLayout, QScrollArea, QStackedWidget, QVBoxLayout,
                                QWidget)
 
 from . import theme
-from .chrome import ChromeWindow, label
+from .chrome import ChromeWindow, label, title_label
 from .demo import DemoScene
-from .fx import accent_gradient, clamp, fade_in, font, mix, with_alpha
+from .fx import clamp, fade_in, font, mono, paint_hard
 
 # ====================================================================== shared navigation
 
 
 class NavRail(QWidget):
-    """Vertical list of sections; the highlight glides to the chosen one."""
+    """Vertical list of numbered sections; the chosen one is a tactile accent block that glides into place."""
 
     selected = Signal(int)
     ROW = 40
@@ -67,21 +67,23 @@ class NavRail(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        hl = QRectF(4, self._y + 3, self.width() - 8, self.ROW - 6)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(with_alpha(theme.ACCENT_B, 0.16 if theme.DARK else 0.10))
-        p.drawRoundedRect(hl, 10, 10)
-        bar = QRectF(4, self._y + 11, 3.5, self.ROW - 22)
-        p.setBrush(QBrush(accent_gradient(0, bar.top(), 0, bar.bottom())))
-        p.drawRoundedRect(bar, 2, 2)
-        for i, text in enumerate(self.items):
-            r = QRectF(20, i * self.ROW, self.width() - 24, self.ROW)
+        for i in range(len(self.items)):
             if i == self._hover and i != self.index:
+                p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(theme.HOVER)
-                p.drawRoundedRect(QRectF(4, i * self.ROW + 3, self.width() - 8, self.ROW - 6), 10, 10)
-            near = clamp(1 - abs(self._y / self.ROW - i))
-            p.setPen(mix(theme.DIM, theme.TEXT, near))
-            p.setFont(font(13, QFont.Weight.DemiBold if near > 0.5 else QFont.Weight.Normal))
+                p.drawRoundedRect(QRectF(4, i * self.ROW + 3, self.width() - 12, self.ROW - 8), 6, 6)
+        hl = QRectF(4, self._y + 3, self.width() - 12, self.ROW - 8)
+        paint_hard(p, hl, theme.RADIUS_CONTROL, theme.FILL, 3)
+        for i, text in enumerate(self.items):
+            # the ink switches at once under the block (a colour half way between reads on neither)
+            under = clamp(1 - abs(self._y / self.ROW - i)) > 0.5
+            num = QRectF(16, i * self.ROW, 26, self.ROW - 2)
+            p.setFont(mono(10.5))
+            p.setPen(theme.ON_FILL if under else theme.DIM)
+            p.drawText(num, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, f"{i + 1:02d}")
+            r = QRectF(44, i * self.ROW, self.width() - 52, self.ROW - 2)
+            p.setPen(theme.ON_FILL if under else theme.TEXT)
+            p.setFont(font(13, QFont.Weight.Bold if under else QFont.Weight.Normal))
             p.drawText(r, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
         p.end()
 
@@ -130,7 +132,7 @@ def section_page() -> tuple[QWidget, QVBoxLayout]:
 
 
 def h1(text: str) -> QWidget:
-    return label(text, 24, QFont.Weight.Bold, display=True)
+    return title_label(text, 26)
 
 
 def para(text: str) -> QWidget:
@@ -141,7 +143,7 @@ def para(text: str) -> QWidget:
 
 def bullets(rows: list[tuple[str, str]]) -> QWidget:
     html = "".join(
-        f"<tr><td style='padding:4px 10px 8px 0; color:{theme.rgba(theme.ACCENT_A)}; font-size:15px;'>\u25cf</td>"
+        f"<tr><td style='padding:3px 10px 8px 0; color:{theme.rgba(theme.ACCENT_A)}; font-size:13px;'>\u25a0</td>"
         f"<td style='padding:2px 0 8px 0;'><b style='color:{theme.rgba(theme.TEXT)};'>{a}</b><br>"
         f"<span style='color:{theme.rgba(theme.DIM)};'>{b}</span></td></tr>" for a, b in rows)
     return label(f"<table cellspacing='0'>{html}</table>", 13.5)
@@ -149,8 +151,9 @@ def bullets(rows: list[tuple[str, str]]) -> QWidget:
 
 def table(head: list[str], rows: list[list[str]]) -> QWidget:
     line = theme.rgba(theme.LINE)
-    th = "".join(f"<th align='left' style='padding:8px 14px; color:{theme.rgba(theme.DIM)}; font-weight:600;"
-                 f" border-bottom:1px solid {line};'>{h}</th>" for h in head)
+    th = "".join(f"<th align='left' style='padding:8px 14px; color:{theme.rgba(theme.DIM)}; font-weight:700;"
+                 f" font-family:{theme.MONO}; border-bottom:2px solid {theme.rgba(theme.EDGE)};'>{h.upper()}</th>"
+                 for h in head)
     body = "".join("<tr>" + "".join(
         f"<td style='padding:8px 14px; border-bottom:1px solid {line}; color:{theme.rgba(theme.TEXT)};'>{c}</td>"
         for c in r) + "</tr>" for r in rows)
@@ -158,8 +161,9 @@ def table(head: list[str], rows: list[list[str]]) -> QWidget:
 
 
 def keys_html(*ks: str) -> str:
-    style = (f"background:{theme.rgba(theme.SURFACE)}; border:1px solid {theme.rgba(theme.LINE)}; "
-             f"border-radius:6px; padding:2px 8px; font-weight:600; color:{theme.rgba(theme.TEXT)};")
+    style = (f"background:{theme.rgba(theme.SURFACE2)}; border:2px solid {theme.rgba(theme.EDGE)}; "
+             f"border-radius:3px; padding:2px 8px; font-weight:700; font-family:{theme.MONO};"
+             f" color:{theme.rgba(theme.TEXT)};")
     return " + ".join(f"<span style='{style}'>&nbsp;{k}&nbsp;</span>" for k in ks)
 
 

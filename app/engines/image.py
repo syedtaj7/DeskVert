@@ -30,6 +30,7 @@ from ..catalog import RAW_EXTS, image_format
 from ..errors import ConversionError, VerificationError
 from ..lowimpact import engine_threads
 from ..paths import long_path
+from . import progress
 
 Image.MAX_IMAGE_PIXELS = 600_000_000  # allow big panoramas, still block decompression bombs
 
@@ -645,7 +646,8 @@ def _convert_pdf(sources: list[Path], out: Path, opts: dict, notes: Notes) -> No
 
     pages: list[bytes] = []
     expect: list[tuple[str, object]] = []
-    for src in sources:
+    for done, src in enumerate(sources):
+        progress.step(done, len(sources))
         if image_format(src) == "jpg" and _jpeg_passthrough_ok(src):
             with open(long_path(src), "rb") as fh:
                 data = fh.read()
