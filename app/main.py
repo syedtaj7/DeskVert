@@ -981,6 +981,8 @@ class Controller(QObject):
                 continue
             if st.st_mtime < self._watch_since or self._watch_seen.get(e.path) == -1:
                 continue
+            if st.st_size == 0:  # a browser's placeholder (Firefox makes the name first): the folder changes again
+                continue         # when it's filled, so look then, and don't count it as done
             if self._watch_seen.get(e.path) != st.st_size:  # still arriving: look again in a moment
                 self._watch_seen[e.path] = st.st_size
                 waiting = True

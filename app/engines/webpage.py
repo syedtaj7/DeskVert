@@ -84,10 +84,16 @@ def run_browser(args: list[str], worked, workdir: Path, timeout: int = 90) -> su
     browsers = find_browsers()
     if not browsers:
         raise ConversionError("This needs Microsoft Edge or Google Chrome, and neither is installed.")
+    import time
+
+    deadline = time.monotonic() + timeout * 2  # all the tries together: a page never takes minutes
     tries = []
     for exe in browsers:
         tries += [(exe, "--headless=new", workdir / "browser-profile"), (exe, "--headless", None)]
     for exe, mode, profile in tries:
+        left = deadline - time.monotonic()
+        if left < 10:
+            break
         temp = None
         if profile is None:
             temp = profile = Path(tempfile.mkdtemp(prefix="deskvert-browser-"))
@@ -96,7 +102,7 @@ def run_browser(args: list[str], worked, workdir: Path, timeout: int = 90) -> su
                "--disable-sync", "--mute-audio", "--hide-scrollbars", f"--user-data-dir={profile}",
                "--run-all-compositor-stages-before-draw", "--virtual-time-budget=10000", *args]
         try:
-            r = subprocess.run(cmd, timeout=timeout, capture_output=True, creationflags=CREATE_NO_WINDOW,
+            r = subprocess.run(cmd, timeout=min(timeout, left), capture_output=True, creationflags=CREATE_NO_WINDOW,
                                check=False)
         except subprocess.TimeoutExpired as e:
             raise ConversionError(f"The page took too long to load (over {timeout} seconds).") from e

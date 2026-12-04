@@ -132,6 +132,9 @@ def updates_dir() -> Path:
 def download(asset: Asset, progress=None, cancelled=None, timeout: float = 30) -> Path:
     """Download to %LOCALAPPDATA%\\Deskvert\\updates, then check size and SHA-256.
     ``progress(done, total)`` is called as bytes arrive; ``cancelled()`` returning True stops it."""
+    if not asset.sha256:  # GitHub publishes one for every release file: without it, nothing can be checked
+        raise UpdateError("GitHub didn't publish a checksum for this download, so it can't be checked. Download "
+                          "it from the release page instead.")
     folder = updates_dir()
     for old in folder.glob("*"):  # keep only the one we're fetching
         try:
@@ -166,7 +169,7 @@ def download(asset: Asset, progress=None, cancelled=None, timeout: float = 30) -
     if asset.size and done != asset.size:
         part.unlink(missing_ok=True)
         raise UpdateError("The download was incomplete. Try again.")
-    if asset.sha256 and h.hexdigest() != asset.sha256:
+    if h.hexdigest() != asset.sha256:
         part.unlink(missing_ok=True)
         raise UpdateError("The downloaded file didn't match GitHub's checksum, so it was deleted. Try again.")
     with open(part, "rb") as fh:

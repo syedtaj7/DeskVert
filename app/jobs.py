@@ -310,14 +310,19 @@ class JobManager(QObject):
                     batch.results.append(self._cancelled(job))
                     continue
                 single = self._new_pool(1)
+                with self._pool_lock:
+                    self._pool = single  # so Cancel (_kill_pool) stops this one too
                 try:
                     res = single.submit(run_job, job).result()
                 except Exception:
-                    res = {
+                    res = self._cancelled(job) if self._cancel.is_set() else {
                         "id": job["id"], "sources": job["sources"], "ok": False,
                         "error": "The converter crashed while reading this file. It is probably damaged.",
                     }
                 finally:
+                    with self._pool_lock:
+                        if self._pool is single:
+                            self._pool = None
                     single.shutdown(wait=False, cancel_futures=True)
                 batch.results.append(res)
                 finished.add(job["id"])
@@ -341,8 +346,11 @@ def _remove_workdirs(job: dict) -> None:
             p.unlink()
         except OSError:
             pass
+    # make_workdir may have put a hidden scratch folder in the destination (another drive),
+    # which is the source's folder unless a "Converted" or chosen folder was used
     src = Path(job["sources"][0])
-    shutil.rmtree(src.parent / f".deskvert-{job['id']}", ignore_errors=True)
+    for folder in {src.parent, Path(job["dest"]) if job.get("dest") else src.parent}:
+        shutil.rmtree(folder / f".deskvert-{job['id']}", ignore_errors=True)
 
 
 def clean_stale_workdirs() -> None:

@@ -146,8 +146,8 @@ HEAD = """<!doctype html>
   {jsonld}
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
-  <link rel="stylesheet" href="{up}styles.css">
-  <link rel="stylesheet" href="{up}pages.css?v=1">
+  <link rel="stylesheet" href="{up}styles.css?v=3">
+  <link rel="stylesheet" href="{up}pages.css?v=2">
   <link rel="stylesheet" href="https://unpkg.com/@fontsource-variable/inter@5.2.5/index.css">
   <link rel="stylesheet" href="{up}tactile.css?v=1">
   <script>try {{ const t = localStorage.getItem("deskvert-theme"); if (t) document.documentElement.dataset.theme = t; }} catch (e) {{}}</script>
@@ -225,7 +225,7 @@ def pair_page(src_ext: str, label: str, slug: str, a: str, b: str, data: dict, p
     h1 = f"Compress PDFs on Windows" if label == "Compress" else f"Convert {a} to {b} on Windows"
     about_a, about_b = ABOUT.get(a, ""), ABOUT.get(b, "")
     intro = (f"<b>{e(a)}</b> is {e(about_a)}. " if about_a else "") + (
-        f"<b>{e(b)}</b> is {e(about_b)}. " if about_b and b != a else "")
+        f"<b>{e(b[:1].upper() + b[1:])}</b> is {e(about_b)}. " if about_b and b != a else "")  # starts a sentence
     if office:
         intro += "Deskvert has your own Microsoft Office do it (or the free LibreOffice), then checks the result."
     else:

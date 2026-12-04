@@ -223,3 +223,208 @@ def test_a_saved_rule_with_a_password_is_dropped(tmp_path, monkeypatch):
     s = Settings.load()
     assert list(s.always) == [".heic"]
     assert "x1234" not in Path(p).read_text(encoding="utf-8")
+
+
+def test_output_moved_across_drives_keeps_the_free_name(tmp_path, monkeypatch):
+    """A cross-drive move is staged as a copy; it must still get photo.webp, not photo (1).webp."""
+    import errno
+    import os
+
+    from app import safe_write
+
+    tmp = tmp_path / "work" / "output.webp"
+    tmp.parent.mkdir()
+    tmp.write_bytes(b"picture")
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    real, first = os.rename, [True]
+
+    def rename(a, b):
+        if first[0]:
+            first[0] = False
+            raise OSError(errno.EXDEV, "not the same device")
+        return real(a, b)
+
+    monkeypatch.setattr(safe_write.os, "rename", rename)
+    final = safe_write._place(tmp, dest, "photo", ".webp")
+    assert final == dest / "photo.webp" and final.read_bytes() == b"picture"
+    assert [p.name for p in dest.iterdir()] == ["photo.webp"]  # no staged copy left behind
+
+
+def test_cancel_removes_a_scratch_folder_left_in_the_destination(tmp_path):
+    from app.jobs import _remove_workdirs
+
+    src = tmp_path / "photo.jpg"
+    src.write_bytes(b"x")
+    dest = tmp_path / "Converted"
+    scratch = dest / ".deskvert-abc123"
+    scratch.mkdir(parents=True)
+    _remove_workdirs({"id": "abc123", "sources": [str(src)], "dest": str(dest)})
+    assert not scratch.exists()
+
+
+def test_a_page_cant_make_a_dragged_picture_come_from_this_pc():
+    from app.dropread import biggest_picture
+
+    frag = '<img src="a.jpg" srcset="file:///C:/Users/me/secret.jpg 4000w, big.jpg 1600w, ftp://x/y.jpg 3000w">'
+    assert biggest_picture(frag, "https://example.com/page") == ("https://example.com/big.jpg", 1600)
+
+
+def test_an_address_bar_with_a_port_gets_https():
+    from app.browserurl import _normal
+
+    assert _normal("localhost:3000/app") == "https://localhost:3000/app"
+    assert _normal("example.com/a") == "https://example.com/a"
+    assert _normal("http://example.com") == "http://example.com"
+
+
+def test_archive_listing_sizes_are_read_for_the_space_check():
+    from app.engines.archive import _listed_sizes
+
+    listing = ("-rw-rw-rw-  0 0      0  5000000000 Jan 01  2020 big file.bin\n"
+               "drwxrwxrwx  0 0      0           0 Jan 01  2020 folder/\n"
+               "-rw-rw-rw-  0 0      0         12 Jan 01  2020 folder/a.txt\n")
+    assert _listed_sizes(listing) == {"big file.bin": 5_000_000_000, "folder/a.txt": 12}
+
+
+# --- found in a full read of 1.16.2 ----------------------------------------------------------------------------
+
+def test_page_box_accepts_its_own_example_before_the_pdf_is_known():
+    from app.toolbox import _v_pages, parse_pages
+
+    assert _v_pages("1-3, 7, 10-end") is None  # the placeholder the box itself shows
+    assert _v_pages("end") is None
+    assert _v_pages("1-200000") == "That range is too large."
+    assert parse_pages("2-end", 5) == [1, 2, 3, 4]
+
+
+def test_mixed_data_files_get_one_entry_per_format(tmp_path):
+    from app.toolbox import data_offers
+
+    (tmp_path / "a.json").write_text('[{"a": 1}]', encoding="utf-8")
+    (tmp_path / "b.yaml").write_text("a: 1\n", encoding="utf-8")
+    (tmp_path / "c.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    for files in (["a.json", "b.yaml"], ["c.csv", "a.json"], ["a.json", "b.yaml", "c.csv"]):
+        offers = data_offers([tmp_path / f for f in files], False)
+        keys = [o.target.key for o in offers]
+        assert len(keys) == len(set(keys)), keys
+    csv_offer = next(o for o in data_offers([tmp_path / "a.json", tmp_path / "b.yaml"], False)
+                     if o.target.key == "data.csv")
+    assert sorted(p.name for p in csv_offer.sources) == ["a.json", "b.yaml"]
+
+
+def test_a_contact_photo_ending_in_equals_signs_doesnt_swallow_the_contact():
+    from app.engines.data import read_vcards
+
+    text = ("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann\r\nTEL:111\r\nPHOTO;ENCODING=b;TYPE=JPEG:QUJD\r\n REVGRw==\r\n"
+            "END:VCARD\r\nBEGIN:VCARD\r\nVERSION:2.1\r\nN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=C3=89lise;=\r\n"
+            "B=C3=A9\r\nTEL:222\r\nEND:VCARD\r\n")
+    cards = read_vcards(text)
+    assert [c["Name"] for c in cards] == ["Ann", "Bé Élise"]
+    assert [c["Phone"] for c in cards] == [["111"], ["222"]]
+
+
+def test_minus_zero_stays_as_written(tmp_path):
+    from app.engines.data import _number, convert
+
+    assert _number("-0") is None and _number("0") == 0 and _number("-12") == -12
+    src = tmp_path / "t.csv"
+    src.write_text("a,b\n-0,1\n", encoding="utf-8")
+    convert([src], tmp_path / "t.json", "json", {})  # used to fail its own check
+
+
+def test_overlapping_subtitles_convert_to_lrc(tmp_path):
+    from app.engines.subtitle import convert
+
+    src = tmp_path / "talk.srt"
+    src.write_text("1\n00:00:01,000 --> 00:00:04,000\nA talks\n\n2\n00:00:02,000 --> 00:00:03,000\nB talks\n",
+                   encoding="utf-8")
+    convert([src], tmp_path / "talk.lrc", "lrc", {})
+    assert "[00:02.00]B talks" in (tmp_path / "talk.lrc").read_text(encoding="utf-8")
+
+
+def test_ttml_ticks_follow_the_files_tick_rate():
+    from app.engines.subtitle import read_ttml
+
+    x = ('<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" '
+         'ttp:tickRate="1000"><body><div><p begin="2000t" end="3500t">Hi</p></div></body></tt>')
+    assert read_ttml(x) == [(2000, 3500, "Hi")]
+
+
+def test_database_tables_become_file_names_windows_accepts():
+    from app.engines.sqlitedb import _file_names
+
+    assert _file_names(["a<b", "con", "x.", "A", "a"]) == ["a_b", "_con", "x", "A", "a (2)"]
+
+
+def test_dropped_files_never_get_a_device_name():
+    from app.dropread import clean_name
+
+    assert clean_name("CON.jpg", b"").lower() != "con.jpg"
+    assert clean_name("nul", b"").startswith("_")
+    assert clean_name("console.jpg", b"") == "console.jpg"
+
+
+def test_a_web_clip_cant_run_scripts(tmp_path):
+    from app.dropread import Dropped, _clip_file
+    from app.toolbox import is_web_clip
+
+    f = _clip_file(Dropped(html="<p>hi</p><script>alert(1)</script>", source="https://example.com/x"), tmp_path)
+    head = f.read_text(encoding="utf-8")
+    assert "script-src 'none'" in head and is_web_clip(f)
+
+
+def test_an_update_without_a_published_checksum_is_never_downloaded(monkeypatch):
+    from app import updater
+
+    monkeypatch.setattr(updater, "updates_dir", lambda: (_ for _ in ()).throw(AssertionError("downloaded")))
+    asset = updater.Asset("Deskvert-Setup-99.0.0.exe", "https://example.org/setup.exe", 1000, "")
+    with pytest.raises(updater.UpdateError, match="checksum"):
+        updater.download(asset)
+
+
+def test_shifting_microdvd_keeps_its_frame_rate(tmp_path):
+    from app.engines.subtitle import convert
+
+    src = tmp_path / "film.sub"
+    src.write_text("{1}{1}25\n{25}{50}Hello\n{100}{150}World\n", encoding="utf-8")
+    convert([src], tmp_path / "out.sub", "shift", {"seconds": "+1"})
+    assert (tmp_path / "out.sub").read_text(encoding="utf-8").splitlines() == [
+        "{1}{1}25", "{50}{75}Hello", "{125}{175}World"]
+
+
+def test_exact_numbers_cant_be_faked_by_text_in_the_data():
+    from decimal import Decimal
+
+    from app.engines.data import _dumps
+
+    assert _dumps({"a": Decimal("2.50"), "b": "\x000\x00"}, indent=None) == '{"a": 2.50, "b": "\\u00000\\u0000"}'
+
+
+def test_calendar_events_with_a_duration_get_an_end():
+    from app.engines.ics import read_events
+
+    text = ("BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:A\nDTSTART:20261111T093000\nDURATION:PT1H45M\nEND:VEVENT\n"
+            "BEGIN:VEVENT\nSUMMARY:B\nDTSTART;VALUE=DATE:20261231\nDURATION:P2D\nEND:VEVENT\nEND:VCALENDAR\n")
+    assert [(e["Start"], e["End"]) for e in read_events(text)] == [
+        ("2026-11-11 09:30", "2026-11-11 11:15"), ("2026-12-31", "2027-01-02")]
+
+
+def test_renamed_files_never_get_a_device_name(tmp_path):
+    from app.engines.rename import plan
+
+    f = tmp_path / "nul.txt"
+    f.write_text("x", encoding="utf-8")
+    assert plan([f], "{name}", "name")[0][1].lower() != "nul.txt"
+
+
+def test_single_file_archives_check_free_space(tmp_path, monkeypatch):
+    import gzip
+
+    from app.engines import archive
+
+    src = tmp_path / "big.log.gz"
+    src.write_bytes(gzip.compress(b"x" * 1000))
+    monkeypatch.setattr(archive.shutil, "disk_usage", lambda _p: type("U", (), {"free": 1000})())
+    with pytest.raises(ConversionError, match="free disk space"):
+        archive._extract_single(src, tmp_path / "out")

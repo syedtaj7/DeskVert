@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -65,7 +65,7 @@ jobs:
       - name: Upload Deskvert.exe for signing
         if: env.SIGN == 'true'
         id: app-unsigned
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-unsigned
           path: dist/Deskvert/Deskvert.exe
@@ -103,7 +103,7 @@ jobs:
       - name: Upload the installer for signing
         if: env.SIGN == 'true'
         id: setup-unsigned
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: setup-unsigned
           path: release/Deskvert-Setup-*.exe
@@ -136,7 +136,7 @@ jobs:
           if ($sig.Status -ne "Valid") { throw "The installer isn't validly signed: $($sig.Status)" }
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: deskvert-release
           path: release/*

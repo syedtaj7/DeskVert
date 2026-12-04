@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased
+
+Fixes from a full read of the code:
+
+- **Contacts (vCard):** a contact whose photo ended in "=" (common in iPhone exports) swallowed the next line,
+  often the contact's last, so the whole contact went missing.
+- **Mixed data files:** selecting JSON and YAML (or CSV and JSON) together listed CSV, Excel and YAML twice, each
+  for only some of the files. Now one entry covers them all.
+- **Page boxes:** "10-end", the box's own example, was refused as "too large".
+- **CSV:** a cell "-0" became 0 in Excel and stopped CSV to JSON.
+- **Subtitles:** overlapping lines (two people talking) convert to LRC; TTML times in ticks follow the file's own
+  tick rate; shifting a MicroDVD file keeps its frame rate.
+- **Calendars:** events with a length (DURATION) instead of an end time get their end time.
+- **Names Windows refuses:** database tables, Excel sheets, renamed and dropped files named like CON, NUL or
+  "a<b" are saved under a safe name.
+- **Pictures and PDFs into one PDF:** photos taken upside down are no longer placed upside down.
+- **Ctrl + Shift:** Ctrl+C followed by a Shift tap no longer opens the picker.
+- **Cancel** also stops a file being tried again after the converter crashed.
+- **WEBP/AVIF downloads to JPG:** a download Firefox starts as an empty file is converted once it's finished.
+- **Updates** are only installed when GitHub published a checksum to check them against.
+- **Archives:** single-file .gz, .bz2 and .xz check free disk space as they unpack; Windows' archive tool can't
+  hang a conversion; saving a web page tries other browsers for at most three minutes in all.
+- **Web clips** can't run scripts when they're turned into a PDF or picture.
+- **LibreOffice:** its conversions no longer also say "Converted by Microsoft Office".
+
+## 1.16.2
+
+Fixes from a code review of 1.16.1:
+
+- **File names on another drive:** a conversion saved to a different drive than Deskvert's work folder was named
+  "photo (1).webp" even when "photo.webp" was free. It now gets the free name.
+- **Cancel:** cancelling a conversion that saved into a "Converted" or chosen folder on another drive no longer
+  leaves a hidden ".deskvert-..." work folder behind.
+- **Rename:** a file whose name contains "{date}" no longer stops a rename whose pattern doesn't use {date}.
+- **Watch folders:** a file that appears empty at first (a download that hasn't started writing yet) is now
+  waited on, instead of failing as empty and never being converted.
+
 ## 1.16.1
 
 Fixes from a code review of 1.16.0:

@@ -27,6 +27,11 @@ def _fires(events) -> bool:
     ([(C, 1, 0), (S, 1, .05), (S, 0, 2.0), (C, 0, 2.1)], False),  # held too long
     ([(C, 1, 0), (C, 0, .1)], False),
     ([(S, 1, 0), (A, 1, .05), (A, 0, .1), (S, 0, .15)], False),  # typing a capital letter
+    ([(C, 1, 0), (A, 1, .05), (A, 0, .1), (S, 1, .2), (S, 0, .3), (C, 0, .35)], False),  # Ctrl+A, then Shift
+    ([(S, 1, 0), (A, 1, .05), (A, 0, .1), (S, 0, .15),
+      (C, 1, 1), (S, 1, 1.05), (S, 0, 1.15), (C, 0, 1.2)], True),  # a capital letter, then a real tap
+    ([(C, 1, 0), (S, 1, .05), (T, 1, .1), (S, 0, .2), (C, 0, .25),
+      (C, 1, 1), (S, 1, 1.05), (S, 0, 1.15), (C, 0, 1.2)], True),  # a shortcut, then a real tap
 ])
 def test_tap(events, expected):
     assert _fires(events) is expected

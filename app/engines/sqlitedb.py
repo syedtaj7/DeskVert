@@ -75,6 +75,21 @@ def _sheet_names(names: list[str]) -> list[str]:
     return out
 
 
+def _file_names(names: list[str]) -> list[str]:
+    """Table names as file names Windows accepts (no <>:"/\\|?*, no trailing dot, not CON or NUL...)."""
+    used, out = set(), []
+    for n in names:
+        base = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", n).strip().rstrip(".")[:100] or "Table"
+        if re.fullmatch(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", base, re.I):
+            base = "_" + base
+        name, k = base, 2
+        while name.lower() in used:
+            name, k = f"{base} ({k})", k + 1
+        used.add(name.lower())
+        out.append(name)
+    return out
+
+
 def to_xlsx(src: Path, out: Path, notes: list[str]) -> None:
     from openpyxl import Workbook, load_workbook
     from openpyxl.styles import Font
@@ -134,7 +149,7 @@ def to_xlsx(src: Path, out: Path, notes: list[str]) -> None:
 def to_csvs(src: Path, out_dir: Path, notes: list[str]) -> None:
     tables = read_tables(src)
     out_dir.mkdir(parents=True, exist_ok=True)
-    for file, (name, cols, rows) in zip(_sheet_names([t[0] for t in tables]), tables):
+    for file, (name, cols, rows) in zip(_file_names([t[0] for t in tables]), tables):
         path = out_dir / f"{file}.csv"
         with open(long_path(path), "w", encoding="utf-8-sig", newline="") as f:
             w = csv.writer(f)

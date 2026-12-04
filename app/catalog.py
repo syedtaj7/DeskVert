@@ -336,6 +336,7 @@ def _doc_offers(files: list[Path]) -> list[Offer]:
         o.sources = applicable
         o.skipped_same = len(group) - len(applicable)
         if libre:
+            o.warnings = [x for x in o.warnings if not x.startswith("Converted by Microsoft Office")]
             o.warnings.append("Made by the free LibreOffice (Microsoft Office isn't installed): the layout can "
                               "differ slightly.")
         offers.append(o)
@@ -484,9 +485,10 @@ def explain_unsupported(paths: list[Path]) -> tuple[str, str]:
     title = "Can't convert these files" if many else "Can't convert this file"
     name = f"{len(paths)} selected files" if many else f"“{p.name}”"
     dk = doc_format(p)
-    if dk and dk[0] != "pdf" and not office_installed(dk[0]):
+    if dk and dk[0] != "pdf" and not office_installed(dk[0]) and not libre_installed():
         app = {"word": "Word", "excel": "Excel", "powerpoint": "PowerPoint"}[dk[0]]
-        return title, f"Converting {p.suffix.upper().lstrip('.')} files needs Microsoft {app}, which isn't installed."
+        return title, (f"Converting {p.suffix.upper().lstrip('.')} files needs Microsoft {app}, which isn't "
+                       "installed. The free LibreOffice works too: install it and Deskvert uses it by itself.")
     if ext == ".dwg":
         return title, (f"Converting DWG drawings needs the free ODA File Converter from opendesign.com. Install it "
                        "and Deskvert uses it by itself; nothing else to set up.")
