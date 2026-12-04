@@ -13,7 +13,9 @@
   const isDark = () => root.dataset.theme === "dark" || (root.dataset.theme !== "light" && darkQuery.matches);
   // the animations are the app's own, as short videos: a still picture at once, the video only while on screen
   const mediaName = (v) => v.dataset.media || v.closest("[data-story]")?.dataset.story;
-  const mediaSrc = (v, ext) => "assets/media/" + mediaName(v) + "-" + (isDark() ? "dark" : "light") + "." + ext;
+  // bump MEDIA_V whenever tools/make_site_media.py re-makes the videos, so browsers don't keep the old ones
+  const MEDIA_V = 2;
+  const mediaSrc = (v, ext) => "assets/media/" + mediaName(v) + "-" + (isDark() ? "dark" : "light") + "." + ext + "?v=" + MEDIA_V;
   function applyTheme() {
     $$("video.themed").forEach((v) => {
       v.poster = mediaSrc(v, "jpg");
