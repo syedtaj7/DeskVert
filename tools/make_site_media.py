@@ -254,12 +254,14 @@ def main(names: list[str]) -> None:
                     p.drawImage(0, 0, img)
                     p.end()
                     return bg.copy(120, 0, W, H)
-                kbps = 380
+                kbps = 1200
             else:
-                W, H = (1280, 640) if name in BIG else (800, 400)
+                # sized for high-resolution screens: the small cards show about 360 px wide, the big one about 740
+                W, H = (1600, 800) if name in BIG else (800, 400)
                 n = int(LOOP * FPS)
                 fn = sc.STORIES[name]
-                kbps = 420 if name in BIG else 220
+                # enough bits that thin lines and small text stay sharp (at 220 they smeared into blocks)
+                kbps = 1600 if name in BIG else 700
 
                 def frame(i, fn=fn, W=W, H=H):
                     t = i / FPS
@@ -287,8 +289,8 @@ def main(names: list[str]) -> None:
             writer.close()
             faststart(path)
             if still is not None:
-                small = still.resize((W // 2, H // 2), Image.LANCZOS)
-                small.save(OUT / f"{name}-{mode}.jpg", quality=82, optimize=True, progressive=True)
+                # full size: it's what people see before the video plays, and all the time with animations paused
+                still.save(OUT / f"{name}-{mode}.jpg", quality=88, optimize=True, progressive=True)
             if name == "demo":
                 d.close()
             print(f"{name} {mode}: {path.stat().st_size // 1024} KB video, "

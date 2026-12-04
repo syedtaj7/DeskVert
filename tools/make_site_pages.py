@@ -132,8 +132,8 @@ HEAD = """<!doctype html>
   <title>{title}</title>
   <meta name="description" content="{desc}">
   <link rel="canonical" href="{url}">
-  <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1b1a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eeeae1" media="(prefers-color-scheme: light)">
   <link rel="icon" href="{up}assets/favicon.ico" sizes="any">
   <link rel="icon" href="{up}assets/logo.png" type="image/png">
   <meta property="og:type" content="website">
@@ -148,6 +148,8 @@ HEAD = """<!doctype html>
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
   <link rel="stylesheet" href="{up}styles.css">
   <link rel="stylesheet" href="{up}pages.css?v=1">
+  <link rel="stylesheet" href="https://unpkg.com/@fontsource-variable/inter@5.2.5/index.css">
+  <link rel="stylesheet" href="{up}tactile.css?v=1">
   <script>try {{ const t = localStorage.getItem("deskvert-theme"); if (t) document.documentElement.dataset.theme = t; }} catch (e) {{}}</script>
 </head>
 <body class="sub-page">
