@@ -9,7 +9,7 @@ from PySide6.QtGui import QFont, QFontMetrics, QGuiApplication
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 from . import theme
-from .chrome import ChromeWindow, label
+from .chrome import ChromeWindow, label, title_label
 from .fx import PillButton, with_alpha
 from .panels import StatusIcon
 
@@ -48,7 +48,7 @@ class ResultsWindow(ChromeWindow):
             parts.append(f"{len(failed)} failed")
         if cancelled:
             parts.append(f"{len(cancelled)} cancelled")
-        lay.addWidget(label(label_, 22, QFont.Weight.Bold, display=True))
+        lay.addWidget(title_label(label_, 24))
         lay.addWidget(label("  ·  ".join(parts) + ". Your original files are unchanged.", 13, dim=True))
         lay.addSpacing(6)
 
@@ -87,8 +87,7 @@ class ResultsWindow(ChromeWindow):
         box = QFrame()
         box.setObjectName("res")
         tint = theme.ERROR if kind == "error" else theme.SURFACE
-        box.setStyleSheet(f"QFrame#res {{ background: {theme.rgba(with_alpha(tint, 0.08) if kind == 'error' else tint)};"
-                          f" border: 1px solid {theme.rgba(theme.LINE)}; border-radius: 12px; }}")
+        box.setStyleSheet(theme.tile_qss("res", with_alpha(tint, 0.10) if kind == "error" else tint, shadow=4))
         row = QHBoxLayout(box)
         row.setContentsMargins(10, 8, 10, 8)
         row.setSpacing(10)

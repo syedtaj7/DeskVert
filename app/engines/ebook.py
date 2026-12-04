@@ -23,6 +23,7 @@ from pathlib import Path
 
 from ..errors import ConversionError, VerificationError
 from ..paths import long_path
+from . import progress
 from .officeutil import text_coverage, words
 
 A5 = (420, 595)  # points
@@ -145,6 +146,7 @@ def pdf_to_cbz(src: Path, out: Path, notes: list[str]) -> None:
         with zipfile.ZipFile(long_path(out), "w", zipfile.ZIP_STORED) as z:  # pictures don't compress further
             for i, page in enumerate(d):
                 z.writestr(f"{i + 1:04d}.jpg", page.get_pixmap(dpi=150, alpha=False).tobytes("jpeg", jpg_quality=90))
+                progress.step(i + 1, n)
     with zipfile.ZipFile(long_path(out)) as z:
         if z.testzip() is not None or len(z.namelist()) != n:
             raise VerificationError("the comic archive is incomplete")

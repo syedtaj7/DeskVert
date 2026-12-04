@@ -21,6 +21,7 @@ from pathlib import Path
 
 from ..errors import ConversionError, VerificationError
 from ..paths import long_path
+from . import progress
 
 
 DPI = 200
@@ -103,6 +104,7 @@ def to_images(src: Path, out_dir: Path, fmt: str, notes: list[str]) -> None:
                 img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
                 img.save(long_path(target), "JPEG", quality=92, subsampling=0, dpi=(DPI, DPI))
             sizes.append((pix.width, pix.height))
+            progress.step(i + 1, n)
     files = sorted(out_dir.iterdir())
     if len(files) != n:
         raise VerificationError(f"{len(files)} images for {n} pages")
@@ -781,8 +783,11 @@ def to_tiff(src: Path, out: Path, opts: dict, notes: list[str]) -> None:
     from PIL import Image
 
     with _open(src) as d:
-        frames = [Image.frombytes("RGB", (pm.width, pm.height), pm.samples)
-                  for pm in (page.get_pixmap(dpi=200, alpha=False) for page in d)]
+        frames = []
+        for i, page in enumerate(d):
+            pm = page.get_pixmap(dpi=200, alpha=False)
+            frames.append(Image.frombytes("RGB", (pm.width, pm.height), pm.samples))
+            progress.step(i + 1, d.page_count, 0.0, 0.7)
     frames[0].save(long_path(out), "TIFF", compression="tiff_lzw", save_all=True, append_images=frames[1:],
                    dpi=(200, 200))
     with Image.open(long_path(out)) as im:

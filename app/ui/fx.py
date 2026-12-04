@@ -68,6 +68,65 @@ def font(px: float, weight: QFont.Weight = QFont.Weight.Normal, display: bool = 
     return f
 
 
+def mono(px: float, weight: QFont.Weight = QFont.Weight.Bold) -> QFont:
+    """Labels, numbers and tags (the website's mono labels)."""
+    f = QFont(theme.MONO)
+    f.setPixelSize(max(1, int(round(px))))
+    f.setWeight(weight)
+    f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.4)
+    return f
+
+
+def heading(px: float) -> QFont:
+    """Heavy, tight headings (the website's Black uppercase titles; pass upper-case text where it fits)."""
+    f = QFont(_black_family())
+    f.setPixelSize(max(1, int(round(px))))
+    f.setWeight(QFont.Weight.Black)
+    f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 96)
+    return f
+
+
+_black: str | None = None
+
+
+def _black_family() -> str:
+    """Segoe UI's heaviest cut is its own family on Windows ("Segoe UI Black"); ask for it by name."""
+    global _black
+    if _black is None:
+        fams = set(QFontDatabase.families())
+        _black = next((f for f in ("Segoe UI Black", "Segoe UI Variable Display") if f in fams), theme.FONT)
+    return _black
+
+
+def paint_hard(p: QPainter, r: QRectF, radius: float, fill: QColor, lift: float = 4.0, edge: QColor | None = None,
+               width: float = 2.0) -> None:
+    """A tactile box: a hard shadow ``lift`` px down-right, then the face with a 2 px ink edge."""
+    p.save()
+    p.setPen(Qt.PenStyle.NoPen)
+    if lift > 0.05:
+        p.setBrush(theme.HARD)
+        p.drawRoundedRect(r.translated(lift, lift), radius, radius)
+    p.setBrush(fill)
+    p.setPen(QPen(edge or theme.EDGE, width))
+    half = width / 2
+    p.drawRoundedRect(r.adjusted(half, half, -half, -half), radius, radius)
+    p.restore()
+
+
+def paint_stripes(p: QPainter, r: QRectF, color: QColor, offset: float = 0.0, step: float = 10.0) -> None:
+    """The website's diagonal stripes (-45°), sliding by ``offset`` px; clipped to ``r``."""
+    p.save()
+    p.setClipRect(r, Qt.ClipOperation.IntersectClip)
+    pen = QPen(color, step * 0.42)
+    pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+    p.setPen(pen)
+    x = r.left() - r.height() - step + (offset % step)
+    while x < r.right() + step:
+        p.drawLine(QPointF(x, r.bottom() + 1), QPointF(x + r.height() + 2, r.top() - 1))
+        x += step
+    p.restore()
+
+
 def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
     return lo if x < lo else hi if x > hi else x
 
@@ -154,20 +213,22 @@ class Clock(QWidget):
 
 
 class Aurora(QWidget):
-    """Window backdrop: a calm, flat surface with a hairline edge (no blobs, no gradients)."""
+    """Window backdrop: paper with a 2 px ink edge (its hard shadow is drawn by the window around it)."""
 
     radius = theme.RADIUS_CARD
+    edge = True
 
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         path = QPainterPath()
-        path.addRoundedRect(r, self.radius, self.radius)
+        path.addRoundedRect(r, theme.RADIUS_CARD, theme.RADIUS_CARD)
         p.fillPath(path, theme.BG)
-        p.setPen(QPen(theme.LINE, 1))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPath(path)
+        if self.edge:
+            p.setPen(QPen(theme.EDGE, 2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
         p.end()
 
 
@@ -215,8 +276,8 @@ class GradientTitle(QWidget):
 
     def __init__(self, text: str, px: int = 52, parent=None, align=Qt.AlignmentFlag.AlignCenter):
         super().__init__(parent)
-        self.text, self.f, self.align = text, font(px, QFont.Weight.DemiBold, display=True), align
-        self.f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 97)
+        self.text, self.f, self.align = text, font(px, QFont.Weight.Black, display=True), align
+        self.f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 95)
         self.setFixedHeight(int(px * 1.3))
 
     def paintEvent(self, _):
@@ -230,7 +291,8 @@ class GradientTitle(QWidget):
 
 
 class PillButton(QAbstractButton):
-    """Rounded button with an animated hover glow. kind: 'primary' | 'ghost'."""
+    """A tactile button: ink edge and a hard shadow; pointing lifts it, pressing pushes it in.
+    kind: 'primary' (the accent block) | 'ghost' (paper)."""
 
     def __init__(self, text: str, kind: str = "primary", parent=None, min_width: int = 120):
         super().__init__(parent)
@@ -239,15 +301,15 @@ class PillButton(QAbstractButton):
         self._hover = 0.0
         self._press = 0.0
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(40)
+        self.setFixedHeight(44)
         self.setMinimumWidth(min_width)
-        self.setFont(font(13, QFont.Weight.DemiBold))
-        self._anim = QVariantAnimation(self, duration=180, easingCurve=QEasingCurve.Type.OutCubic)
+        self.setFont(font(13, QFont.Weight.Bold))
+        self._anim = QVariantAnimation(self, duration=90, easingCurve=QEasingCurve.Type.OutCubic)
         self._anim.valueChanged.connect(self._set_hover)
 
     def sizeHint(self):
-        w = QFontMetricsF(self.font()).horizontalAdvance(self.text()) + 44
-        return QSize(int(max(self.minimumWidth(), w)), 40)
+        w = QFontMetricsF(self.font()).horizontalAdvance(self.text()) + 50
+        return QSize(int(max(self.minimumWidth(), w)), 44)
 
     def _set_hover(self, v):
         self._hover = float(v)
@@ -280,23 +342,20 @@ class PillButton(QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        # Tactile press: the button sinks by 1 px instead of glowing.
-        r = QRectF(self.rect()).adjusted(1, 1 + self._press, -1, -1 + self._press)
-        radius = theme.RADIUS_CONTROL
-        if not self.isEnabled():
-            p.setOpacity(0.45)
-        if self.kind == "primary":
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(mix(theme.ACCENT, theme.ACCENT_HOVER, self._hover))
-            p.drawRoundedRect(r, radius, radius)
-            p.setPen(theme.ON_ACCENT)
-        else:
-            p.setPen(QPen(theme.LINE, 1))
-            p.setBrush(mix(theme.SURFACE, theme.SURFACE2, self._hover))
-            p.drawRoundedRect(r, radius, radius)
-            p.setPen(theme.TEXT)
+        # 4 px of shadow at rest, 6 lifted (the face moves up-left), 1 pressed (the face moves down-right).
+        on = self.isEnabled()
+        shadow = 1.0 if self._press else 4 + 2 * self._hover
+        shift = 3.0 if self._press else -2 * self._hover
+        base = QRectF(self.rect()).adjusted(3, 3, -7, -7)
+        face = base.translated(shift, shift)
+        if not on:
+            p.setOpacity(0.5)
+        fill = (mix(theme.FILL, theme.FILL_HOVER, self._hover) if self.kind == "primary"
+                else mix(theme.SURFACE, theme.SURFACE2, self._hover))
+        paint_hard(p, face, theme.RADIUS_CONTROL, fill, shadow if on else 0)
+        p.setPen(theme.ON_FILL if self.kind == "primary" else theme.TEXT)
         p.setFont(self.font())
-        p.drawText(r, Qt.AlignmentFlag.AlignCenter, self.text())
+        p.drawText(face, Qt.AlignmentFlag.AlignCenter, self.text())
         p.end()
 
 
@@ -327,19 +386,15 @@ class Toggle(QAbstractButton):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(theme.TRACK)
-        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
-        if self._pos > 0:
-            p.setOpacity(self._pos)
-            p.setBrush(theme.ACCENT)
-            p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
-            p.setOpacity(1)
-        d = r.height() - 6
-        x = r.left() + 3 + (r.width() - d - 6) * self._pos
-        p.setBrush(mix(theme.DIM, theme.ON_ACCENT, self._pos))
-        p.drawEllipse(QRectF(x, r.top() + 3, d, d))
+        r = QRectF(self.rect()).adjusted(1, 1, -3, -3)
+        # the track: paper when off, the accent block when on (it switches at once, never half-faded)
+        paint_hard(p, r, r.height() / 2, theme.FILL if self.isChecked() else theme.SURFACE2, 2)
+        d = r.height() - 8
+        x = r.left() + 4 + (r.width() - d - 8) * self._pos
+        knob = QRectF(x, r.top() + 4, d, d)
+        p.setPen(QPen(theme.EDGE, 2))
+        p.setBrush(theme.SURFACE)
+        p.drawEllipse(knob)
         p.end()
 
 
@@ -359,7 +414,7 @@ class Segmented(QWidget):
         self.setFont(font(12, QFont.Weight.DemiBold))
         fm = QFontMetricsF(self.font())
         self._w = max(fm.horizontalAdvance(lbl) for _, lbl in options) + 28
-        self.setFixedSize(QSize(int(self._w * len(options) + 8), 36))
+        self.setFixedSize(QSize(int(self._w * len(options) + 8 + 3), 39))
 
     def _index(self, value: str) -> int:
         return next((i for i, (v, _) in enumerate(self.options) if v == value), 0)
@@ -387,25 +442,25 @@ class Segmented(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(QPen(theme.LINE, 1))
-        p.setBrush(theme.SURFACE)
-        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
-        hl = QRectF(4 + self._x * self._w, 4, self._w, r.height() - 7)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(theme.ACCENT)
-        p.drawRoundedRect(hl, hl.height() / 2, hl.height() / 2)
+        r = QRectF(self.rect()).adjusted(0, 0, -3, -3)
+        paint_hard(p, r, theme.RADIUS_CONTROL, theme.SURFACE, 3)
+        hl = QRectF(4 + self._x * self._w, 4, self._w, r.height() - 8)
+        p.setPen(QPen(theme.EDGE, 2))
+        p.setBrush(theme.FILL)
+        p.drawRoundedRect(hl.adjusted(1, 1, -1, -1), theme.RADIUS_TAG, theme.RADIUS_TAG)
         p.setFont(self.font())
+        chosen = self._index(self.value)
         for i, (_, label) in enumerate(self.options):
-            cell = QRectF(4 + i * self._w, 4, self._w, r.height() - 7)
-            near = clamp(1 - abs(self._x - i))
-            p.setPen(mix(theme.DIM, theme.ON_ACCENT, near))
+            cell = QRectF(4 + i * self._w, 4, self._w, r.height() - 8)
+            # the label's ink switches at once (a colour half way between is unreadable on either)
+            under = clamp(1 - abs(self._x - i)) > 0.5
+            p.setPen(theme.ON_FILL if under else (theme.TEXT if i == chosen else theme.DIM))
             p.drawText(cell, Qt.AlignmentFlag.AlignCenter, label)
         p.end()
 
 
 class StepDots(QWidget):
-    """Page indicator: the current page is a stretched, glowing pill."""
+    """Page indicator: ink-edged squares; the current page is a stretched accent block."""
 
     def __init__(self, count: int, parent=None):
         super().__init__(parent)
@@ -428,16 +483,11 @@ class StepDots(QWidget):
         x = 2.0
         for i in range(self.count):
             near = clamp(1 - abs(self._pos - i))
-            w = 8 + 18 * near
-            r = QRectF(x, 3, w, 8)
-            if near > 0.02:
-                p.setBrush(theme.ACCENT)
-                p.setOpacity(0.35 + 0.65 * near)
-            else:
-                p.setBrush(theme.TRACK)
-                p.setOpacity(1)
-            p.drawRoundedRect(r, 4, 4)
-            p.setOpacity(1)
+            w = 9 + 17 * near
+            r = QRectF(x, 2, w, 9)
+            p.setPen(QPen(theme.EDGE, 1.6))
+            p.setBrush(theme.FILL if near > 0.5 else (theme.SURFACE2 if i > self._pos else theme.DIM))
+            p.drawRoundedRect(r, 2, 2)
             x += w + 6
         p.end()
 
@@ -451,12 +501,12 @@ def paint_keycap(p: QPainter, r: QRectF, label: str, pressed: float = 0.0, glow:
     body = QRectF(r.left(), r.top() + (5 - depth), r.width(), r.height() - 5)
     side = QRectF(body.left(), body.top() + 4, body.width(), body.height() + depth - 4)
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(theme.TRACK.darker(140) if theme.DARK else theme.TRACK.darker(115))
+    p.setBrush(theme.HARD)
     p.drawRoundedRect(side, theme.RADIUS_CONTROL, theme.RADIUS_CONTROL)
-    p.setBrush(mix(theme.SURFACE2, theme.ACCENT, glow))
-    p.setPen(QPen(mix(theme.LINE, theme.ACCENT, glow), 1))
-    p.drawRoundedRect(body, theme.RADIUS_CONTROL, theme.RADIUS_CONTROL)
-    p.setPen(mix(theme.TEXT, theme.ON_ACCENT, glow))
+    p.setBrush(mix(theme.SURFACE, theme.FILL, glow))
+    p.setPen(QPen(theme.EDGE, 2))
+    p.drawRoundedRect(body.adjusted(1, 1, -1, -1), theme.RADIUS_CONTROL, theme.RADIUS_CONTROL)
+    p.setPen(theme.ON_FILL if glow > 0.5 else theme.TEXT)
     p.setFont(font(min(18, body.height() * 0.36), QFont.Weight.DemiBold))
     p.drawText(body, Qt.AlignmentFlag.AlignCenter, label)
 
@@ -511,11 +561,9 @@ def paint_file_icon(p: QPainter, r: QRectF, kind: str, label: str = ""):
     path.quadTo(r.left(), r.bottom(), r.left(), r.bottom() - 6)
     path.lineTo(r.left(), r.top() + 6)
     path.quadTo(r.left(), r.top(), r.left() + 6, r.top())
-    g = QLinearGradient(r.topLeft(), r.bottomRight())
-    g.setColorAt(0, a)
-    g.setColorAt(1, b)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.fillPath(path, g)
+    p.setPen(QPen(theme.EDGE, 2))
+    p.setBrush(a)
+    p.drawPath(path)  # flat colour with an ink edge, like everything else
     corner = QPainterPath()
     corner.moveTo(r.right() - fold, r.top())
     corner.lineTo(r.right() - fold, r.top() + fold - 4)

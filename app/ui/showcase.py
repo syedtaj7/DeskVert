@@ -21,13 +21,14 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, 
 from PySide6.QtWidgets import QLabel, QScrollArea, QWidget
 
 from . import theme
-from .fx import (STILL_T, clamp, ease_back, ease_in_out, ease_out, font, mix, motion_ok, paint_check, paint_cursor,
-                 phase, with_alpha)
+from .fx import (STILL_T, clamp, ease_back, ease_in_out, ease_out, font, heading, mix, motion_ok, paint_check,
+                 paint_cursor, paint_hard, phase, with_alpha)
 
 LOOP = 5.0  # every card acts out its story in five seconds, then starts again
 ART_W, ART_H = 300.0, 150.0  # every story is drawn in this box, then scaled into the card
-CARD_W, CARD_H = 304, 228
-ART_S = (CARD_W - 20) / ART_W
+LIFT = 6  # room at the right and bottom for the card's hard shadow
+CARD_W, CARD_H = 304 + LIFT, 228 + LIFT
+ART_S = (CARD_W - LIFT - 20) / ART_W
 GAP = 12
 
 
@@ -2193,7 +2194,7 @@ class ShowCard(QWidget):
         self.now = 0.0
         self.hot = False
         self.setFixedSize(QSize(CARD_W, CARD_H))
-        self.f_title = font(14, QFont.Weight.DemiBold)
+        self.f_title = font(14, QFont.Weight.Bold)
         self.f_cap = font(12)
 
     def enterEvent(self, _):
@@ -2208,14 +2209,15 @@ class ShowCard(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(QPen(theme.ACCENT if self.hot else theme.LINE, 1.4 if self.hot else 1))
-        p.setBrush(theme.SURFACE)
-        p.drawRoundedRect(r, theme.RADIUS_CARD, theme.RADIUS_CARD)
+        # the website's tactile card: an ink edge and a hard shadow; pointing at it lifts the face off the shadow
+        lift = LIFT if self.hot else LIFT - 2
+        shift = LIFT - lift
+        p.translate(shift, shift)
+        paint_hard(p, QRectF(0, 0, CARD_W - LIFT, CARD_H - LIFT), theme.RADIUS_CARD, theme.SURFACE, lift=lift)
         art = QRectF(10, 10, ART_W * ART_S, ART_H * ART_S)
-        p.setPen(Qt.PenStyle.NoPen)
+        p.setPen(QPen(theme.EDGE, 1.6))
         p.setBrush(theme.BG)
-        p.drawRoundedRect(art, 8, 8)
+        p.drawRoundedRect(art, theme.RADIUS_CONTROL, theme.RADIUS_CONTROL)
         tt = self.now + self.offset if motion_ok() else STILL_T
         n, t = int(tt // LOOP), tt % LOOP
         p.save()
@@ -2232,10 +2234,10 @@ class ShowCard(QWidget):
         p.setFont(self.f_title)
         p.setPen(theme.TEXT)
         y = art.bottom()
-        p.drawText(QRectF(14, y + 8, CARD_W - 28, 22), Qt.AlignmentFlag.AlignVCenter, self.title)
+        p.drawText(QRectF(14, y + 8, CARD_W - LIFT - 28, 22), Qt.AlignmentFlag.AlignVCenter, self.title)
         p.setFont(self.f_cap)
         p.setPen(theme.DIM)
-        p.drawText(QRectF(14, y + 32, CARD_W - 28, 36), WRAP, self.caption)
+        p.drawText(QRectF(14, y + 32, CARD_W - LIFT - 28, 36), WRAP, self.caption)
         p.end()
 
 
@@ -2253,9 +2255,10 @@ class Gallery(QWidget):
         worlds = sorted(worlds, key=lambda w: w.key != "web")  # the browser features first: the highlight
         for world in worlds:
             entries = by_world.get(world.key) or [("generic", world.title, world.tagline)]
-            head = QLabel(f"<b>{world.title}</b> &nbsp;<span style='color:{theme.rgba(theme.DIM)}'>"
-                          f"{len(world.exts)} file types in · {len(world.actions)} ways out</span>", self)
-            head.setFont(font(15))
+            head = QLabel(f"{world.title.upper()} &nbsp;<span style='color:{theme.rgba(theme.DIM)};"
+                          f" font-family:{theme.MONO}; font-size:11px; font-weight:700; letter-spacing:.4px'>"
+                          f"{len(world.exts)} IN · {len(world.actions)} OUT</span>", self)
+            head.setFont(heading(16))
             head.setStyleSheet(f"color: {theme.rgba(theme.TEXT)}; background: transparent;")
             cards = []
             for story, title, cap in entries:

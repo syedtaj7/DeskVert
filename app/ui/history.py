@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWi
 from .. import history
 from ..winutil import show_in_explorer
 from . import theme
-from .chrome import ChromeWindow, label
+from .chrome import ChromeWindow, label, title_label
 from .fx import PillButton
 
 SHOWN = 120  # rows drawn at once (the file keeps more)
@@ -26,7 +26,7 @@ class HistoryWindow(ChromeWindow):
         lay.setContentsMargins(8, 4, 8, 8)
         lay.setSpacing(10)
         head = QHBoxLayout()
-        head.addWidget(label("History", 22, QFont.Weight.Bold, display=True))
+        head.addWidget(title_label("History", 24))
         head.addStretch(1)
         self.clear_btn = PillButton("Clear history", "ghost", min_width=130)
         self.clear_btn.clicked.connect(self._clear)
@@ -59,8 +59,7 @@ class HistoryWindow(ChromeWindow):
     def _row(self, e: dict) -> QFrame:
         card = QFrame()
         card.setObjectName("hrow")
-        card.setStyleSheet(f"QFrame#hrow {{ background: {theme.rgba(theme.SURFACE)}; border: 1px solid "
-                           f"{theme.rgba(theme.LINE)}; border-radius: {theme.RADIUS_CONTROL + 4}px; }}")
+        card.setStyleSheet(theme.tile_qss("hrow", shadow=4))
         h = QHBoxLayout(card)
         h.setContentsMargins(14, 10, 10, 10)
         h.setSpacing(8)

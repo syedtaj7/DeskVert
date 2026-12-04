@@ -14,15 +14,14 @@ from .. import menu
 from ..settings import Settings
 from . import theme
 from .chrome import label
-from .fx import PillButton, Segmented, Toggle, with_alpha
+from .fx import PillButton, Segmented, Toggle
 from .guide import h1, para, section_page
 
 
 def _box() -> tuple[QFrame, QVBoxLayout]:
     box = QFrame()
     box.setObjectName("row")
-    box.setStyleSheet(f"QFrame#row {{ background: {theme.rgba(with_alpha(theme.SURFACE, 0.7))};"
-                      f" border: 1px solid {theme.rgba(theme.LINE)}; border-radius: 14px; }}")
+    box.setStyleSheet(theme.tile_qss("row", shadow=4))
     lay = QVBoxLayout(box)
     lay.setContentsMargins(16, 12, 16, 14)
     lay.setSpacing(8)
