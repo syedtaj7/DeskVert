@@ -90,7 +90,7 @@ main { counter-reset: part; }
 .pan h2::after, .faq h2::after { content: ""; flex: 1; height: 0; border-top: var(--bw) solid var(--ink); margin-bottom: .14em; min-width: 40px; }
 
 /* ---------------------------------------------------------------- the press: one interaction everywhere */
-.btn, .icon-btn, .sticker, .flow-step, .cell, .slide, details, .chip, a.chip-out, .key, .planet, .qp-chip, .group, .steps-list li, .related a {
+.btn, .icon-btn, .sticker, .flow-step, .cell, .slide, details, .chip, a.chip-out, .key, .group, .steps-list li, .related a {
   transition: translate .09s var(--press), box-shadow .09s var(--press), background-color .15s, color .15s;
 }
 
@@ -138,7 +138,10 @@ main { counter-reset: part; }
   border: 14px solid #111; border-radius: 22px; rotate: 10deg; pointer-events: none;
   background: linear-gradient(#111, #111) 50% 42% / 56% 12px no-repeat, linear-gradient(#111, #111) 50% 62% / 56% 12px no-repeat;
 }
-.hero h1 { font-size: clamp(2.5rem, 5vw, 5.4rem); line-height: .88; letter-spacing: -.055em; color: #111; }
+/* the headline sizes to the green block, not the window: the widest pair ("PNG → WEBP") is 6.4 times the
+   font size and must stay inside the block, so the font is at most 1/6.6 of the block's inner width */
+.hero-copy { container-type: inline-size; }
+.hero h1 { font-size: min(clamp(2.5rem, 5vw, 5.4rem), 15cqi); line-height: .88; letter-spacing: -.055em; color: #111; }
 .hero h1 em { background: #111; color: var(--fill); border-color: #111; box-shadow: none; }
 .lead { color: #111; opacity: .86; font-size: clamp(1.02rem, 1.4vw, 1.2rem); font-weight: 500; }
 .hero-copy kbd, .page-hero kbd { background: #f8f6f0; color: #111; border-color: #111; box-shadow: 2px 2px 0 #111; }
@@ -166,6 +169,9 @@ main { counter-reset: part; }
   text-transform: uppercase; letter-spacing: -.01em;
 }
 .planet.tool { background: var(--surface-2); }
+/* colours switch at once: in dark mode a fade from light-on-grey to dark-on-green passes through an unreadable
+   grey-on-dark-green, and the demo cursor sweeps over planets fast enough to leave several half way */
+.planet { transition: box-shadow .09s var(--press); }
 .planet.hot { background: var(--fill); color: var(--on-fill); box-shadow: var(--sh); border-color: var(--ink); }
 .key {
   font-family: var(--mono); text-transform: uppercase; font-weight: 800; font-size: .85rem; padding: 8px 14px; border-radius: var(--r);
@@ -364,6 +370,7 @@ summary::after {
 .qp-ring { border: var(--bw) dashed color-mix(in srgb, var(--ink) 40%, transparent); }
 .qp-chip { background: var(--surface); border: var(--bw) solid var(--ink); box-shadow: var(--sh-sm); font-weight: 800; text-transform: uppercase; }
 .qp-chip.tool { background: var(--surface-2); }
+.qp-chip { transition-property: transform, opacity; }
 .qp-chip:hover, .qp-chip:focus-visible { background: var(--fill); color: var(--on-fill); box-shadow: var(--sh); }
 
 /* ---------------------------------------------------------------- textures that don't fit a flat page */
@@ -415,7 +422,7 @@ body::after { display: none; }
   .promises { gap: 14px; }
 }
 @media (max-width: 560px) {
-  .hero h1 { font-size: clamp(2.3rem, 11vw, 3.4rem); }
+  .hero h1 { font-size: min(clamp(2.3rem, 11vw, 3.4rem), 15cqi); }
   .btn { padding: 12px 18px; }
   .nav .btn-small { padding: 9px 11px; }
   .drop-core small { font-size: .58rem; letter-spacing: -.02em; }
