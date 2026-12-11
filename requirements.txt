@@ -4,7 +4,7 @@ Pillow==13.0.0
 pillow-heif==1.9.0
 rawpy==0.28.0
 img2pdf==0.6.3
-PyMuPDF==2.1
+PyMuPDF==2.2
 numpy==2.5.5
 openpyxl==3.1.5
 PyYAML==6.0.4
