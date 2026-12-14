@@ -9,7 +9,7 @@ numpy==2.5.5
 openpyxl==3.1.5
 PyYAML==6.0.4
 lxml==6.2.1
-vtracer==0.6.15
+vtracer==1.0.0
 fonttools==4.69.1
 brotli==1.2.1
 winrt-runtime==4.2.1
