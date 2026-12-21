@@ -17,7 +17,7 @@ winrt-Windows.Foundation==4!10.0.28000.2957
 winrt-Windows.Foundation.Collections==4!10.0.28000.2957
 winrt-Windows.Globalization==4!10.0.28000.2957
 winrt-Windows.Graphics.Imaging==4!10.0.28000.2957
-winrt-Windows.Media.Ocr==4!10.0.28000.2957
+winrt-Windows.Media.Ocr==4!10.0.28000.3231
 winrt-Windows.Storage.Streams==4!10.0.28000.2957
 winrt-Windows.Storage==4!10.0.28000.2957
 winrt-Windows.Storage.FileProperties==4!10.0.28000.2957
