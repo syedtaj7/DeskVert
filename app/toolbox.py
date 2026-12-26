@@ -266,6 +266,7 @@ IMG_WMARK = Target("imgedit.wmark", "Watermark", "*", suffix=" (watermarked)", a
 IMG_SVG = Target("imgedit.svg", "SVG", ".svg", suffix=" (traced)")
 SQLITE_XLSX = Target("sqlitedb.xlsx", "XLSX", ".xlsx")
 SQLITE_CSV = Target("sqlitedb.csv", "CSV per table", "", folder="tables")
+SQLITE_DB = Target("sqlitedb.db", "SQLite", ".db")
 CONFIG_JSON = Target("config.json", "JSON", ".json")
 CONFIG_YAML = Target("config.yaml", "YAML", ".yaml")
 ICS_CSV = Target("ics.csv", "CSV", ".csv")
@@ -787,6 +788,9 @@ def data_offers(files: list[Path], excel_installed: bool) -> list[Offer]:
         if tsvs:
             offers.append(_offer(DATA_CSV, "comma separated", ["Every cell the same."], [], tsvs))
         offers.append(_offer(DATA_YAML, "records", ["The first row names the fields."], [], tables))
+        offers.append(_offer(SQLITE_DB, "database table", [
+            "One table named after the file; the first row names the columns.",
+            "Columns of numbers become numbers; values like 007 or 1.50 stay exactly as written."], [], tables))
         from .engines.geo import csv_columns
 
         maps = [p for p in tables if kinds[p] == "csv" and csv_columns(_csv_header(p))]

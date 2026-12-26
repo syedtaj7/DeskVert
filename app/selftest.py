@@ -245,6 +245,7 @@ def run(folder: Path) -> int:
         # 1.11: new conversions (each engine bundled and working)
         case([extras["docx"]], "Markdown", name="docx->Markdown (no Office)")
         case([extras["db"]], "XLSX", name="sqlite->XLSX")
+        case([extras["csv"]], "SQLite", name="csv->SQLite")
         case([extras["ini"]], "JSON", name="ini->JSON")
         case([extras["ics"]], "CSV", name="ics->CSV")
         case([extras["ipynb"]], "HTML", name="ipynb->HTML")

@@ -255,6 +255,57 @@ def test_sqlite_to_excel_and_csv(tmp_path):
     assert sorted(p.name for p in folder.iterdir()) == ["items.csv", "notes.csv"]
 
 
+def test_csv_to_sqlite(tmp_path):
+    src = tmp_path / "Sales 2026.csv"
+    src.write_text("id,Item,Price,Code,Qty,Note,,item\r\n"
+                   "1,Tea,2.5,007,3,\"Hello, \"\"world\"\"\",x,dup\r\n"
+                   "2,=SUM(A1),1.25,+44,,\"line one\nline two\",,\r\n"
+                   "9223372036854775807,Rice,10,1.50,4\r\n", encoding="utf-8", newline="")
+    res = convert([src], "SQLite")
+    out = res["path"]
+    assert out.name == "Sales 2026.db"
+    assert any("every cell read back" in n for n in res["notes"])
+    con = sqlite3.connect(out)
+    try:
+        assert [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")] == ["Sales 2026"]
+        cols = [(r[1], r[2]) for r in con.execute('PRAGMA table_info("Sales 2026")')]
+        assert cols == [("id", "INTEGER"), ("Item", "TEXT"), ("Price", "NUMERIC"), ("Code", "TEXT"),
+                        ("Qty", "INTEGER"), ("Note", "TEXT"), ("column 7", "TEXT"), ("item (2)", "TEXT")]
+        rows = con.execute('SELECT * FROM "Sales 2026"').fetchall()
+    finally:
+        con.close()
+    assert rows[0] == (1, "Tea", 2.5, "007", 3, 'Hello, "world"', "x", "dup")
+    assert rows[1] == (2, "=SUM(A1)", 1.25, "+44", None, "line one\nline two", None, None)
+    assert rows[2] == (9223372036854775807, "Rice", 10, "1.50", 4, None, None, None)
+    assert isinstance(rows[2][2], int) and isinstance(rows[0][2], float)
+    # and back again with the existing database tools
+    back = convert([out], "CSV per table")["path"]
+    assert [p.name for p in back.iterdir()] == ["Sales 2026.csv"]
+
+
+def test_tsv_to_sqlite_keeps_text_and_odd_names(tmp_path):
+    src = tmp_path / "sqlite_master.tsv"
+    src.write_text("Name\tname\tPhone\n\u0915\u092e\u0932\t-0\t9876543210123456789012\n", encoding="utf-8")
+    out = convert([src], "SQLite")["path"]
+    con = sqlite3.connect(out)
+    try:
+        assert [r[0] for r in con.execute("SELECT name FROM sqlite_master")] == ["t_sqlite_master"]
+        assert con.execute('SELECT * FROM "t_sqlite_master"').fetchall() == [
+            ("\u0915\u092e\u0932", "-0", "9876543210123456789012")]  # too big for INTEGER: kept as text
+    finally:
+        con.close()
+
+
+def test_csv_to_sqlite_offered_only_for_tables(tmp_path):
+    for name in ("a.csv", "b.tsv"):
+        (tmp_path / name).write_text("x,y\n1,2\n", encoding="utf-8")
+        offers, _ = offers_for([tmp_path / name], Settings())
+        assert "SQLite" in [o.target.label for o in offers], name
+    (tmp_path / "c.json").write_text("[1]", encoding="utf-8")
+    offers, _ = offers_for([tmp_path / "c.json"], Settings())
+    assert "SQLite" not in [o.target.label for o in offers]
+
+
 def test_not_a_database(tmp_path):
     thumbs = tmp_path / "pictures.db"
     thumbs.write_bytes(b"\x00" * 64)
