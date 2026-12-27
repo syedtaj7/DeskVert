@@ -7,6 +7,10 @@ underline survive where the format has them; styling a format can't hold
 
 MicroDVD counts video frames instead of time: 23.976 frames per second is used
 unless the file says otherwise in its first line ({1}{1}25).
+
+Any of them (SCC too) also becomes a plain-text transcript: just the words, one
+subtitle per line, in time order, optionally with the time each line is said.
+Lines that captions repeat as they scroll (roll-up) are written once.
 """
 
 from __future__ import annotations
@@ -431,11 +435,59 @@ def shift(src: Path, out: Path, kind: str, opts: dict) -> list[str]:
     return notes
 
 
+# ---------------------------------------------------------------- transcript (TXT)
+
+def _clock(ms: int) -> str:
+    h, ms = divmod(ms, 3_600_000)
+    m, ms = divmod(ms, 60_000)
+    return f"[{h}:{m:02d}:{ms // 1000:02d}]"
+
+
+def transcript(cues: list[Cue], times: bool) -> list[str]:
+    """One line per subtitle, words only. A subtitle that starts with the lines the one before it ended with
+    (captions rolling up the screen, or a line left on screen) only adds what's new."""
+    out: list[str] = []
+    before: list[str] = []
+    for a, _b, t in sorted(cues, key=lambda c: c[0]):
+        lines = [" ".join(html.unescape(_words_only(x)).split()) for x in t.split("\n")]
+        lines = [x for x in lines if x]
+        if not lines:
+            continue
+        k = max((n for n in range(1, min(len(lines), len(before)) + 1) if lines[:n] == before[-n:]), default=0)
+        before, new = lines, lines[k:]
+        if new:
+            out.append((_clock(a) + " " if times else "") + " ".join(new))
+    return out
+
+
+def to_txt(src: Path, out: Path, kind: str, opts: dict) -> list[str]:
+    cues = parse(_read(src), kind)
+    times = bool(opts.get("times"))
+    lines = transcript(cues, times)
+    if not lines:
+        raise ConversionError("These subtitles have no words to write out.")
+    Path(long_path(out)).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    back = Path(long_path(out)).read_text(encoding="utf-8").split("\n")
+    if back[:-1] != lines or back[-1] != "":
+        raise VerificationError("the transcript changed on the way")
+    said = {w for _a, _b, t in cues for w in html.unescape(_words_only(t)).split()}
+    kept = set(" ".join(back).split())
+    if not said <= kept:
+        raise VerificationError("some words are missing from the transcript")
+    notes = [f"Checked: {len(lines)} line{'s' if len(lines) != 1 else ''} from {len(cues)} subtitles, every word kept"
+             + (", each with the time it starts." if times else ".")]
+    if len(lines) < len(cues):
+        notes.append("Lines repeated on screen (like captions rolling up) are written once.")
+    return notes
+
+
 def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
     src = sources[0]
     kind = EXTS.get(src.suffix.lower())
     if kind is not None and fmt == "shift":
         return shift(src, out, kind, opts)
+    if kind is not None and fmt == "txt":
+        return to_txt(src, out, kind, opts)
     if kind is None or fmt not in WRITERS:
         raise ConversionError("Unknown subtitle format.")
     cues = parse(_read(src), kind)

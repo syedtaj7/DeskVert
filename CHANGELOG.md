@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Subtitles to text:** any subtitle or caption file (SRT, WebVTT, ASS, SAMI, TTML, LRC, MicroDVD, SCC) becomes a
+  plain-text transcript: just the words, one line per subtitle in time order, with the time in front if you like.
+  Lines that captions repeat as they roll up the screen are written once, and every word is checked to be there.
+
 ## 1.17.0
 
 ### A new look, and a progress card that tells the truth

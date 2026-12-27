@@ -274,6 +274,7 @@ NB_HTML = Target("notebook.html", "HTML", ".html")
 NB_MD = Target("notebook.md", "Markdown", ".md")
 NB_PY = Target("notebook.py", "Python", ".py")
 SUB_SHIFT = Target("subtitle.shift", "Shift timing", "*", suffix=" (shifted)", ask=True)
+SUB_TXT = Target("subtitle.txt", "TXT", ".txt")
 HASH = Target("hash.sha256", "Checksum", ".sha256", combine=True)
 RENAME = Target("rename.copies", "Rename", "", combine=True, folder="renamed", suffix=" (renamed)", ask=True)
 PAGE_PDF = Target("webpage.pdf", "Page as PDF", ".pdf")
@@ -426,6 +427,10 @@ def subtitle_offers(files: list[Path]) -> list[Offer]:
         srcs = [p for p in files if kinds[p] != t.fmt]
         if srcs:
             offers.append(_offer(t, SUB_CAPTIONS.get(t.fmt, ""), ["Saved as UTF-8; timings are kept."], [], srcs))
+    offers.append(_offer(SUB_TXT, "transcript", [
+        "Just the words, one subtitle per line, in time order. Lines repeated on screen are written once."], [
+        Option("times", "Time in front of each line", "toggle", False),
+    ], files))
     shiftable = [p for p in files if kinds[p] != "scc"]  # SCC is read, not written
     if not shiftable:
         return offers

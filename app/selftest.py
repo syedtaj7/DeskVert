@@ -249,6 +249,7 @@ def run(folder: Path) -> int:
         case([extras["ics"]], "CSV", name="ics->CSV")
         case([extras["ipynb"]], "HTML", name="ipynb->HTML")
         case([extras["srt"]], "Shift timing", {"seconds": "+1.5"}, name="srt->Shift timing")
+        case([extras["srt"]], "TXT", name="srt->TXT (transcript)")
         case([samples / "Mountains.jpg"], "Crop", {"ratio": "1:1 square"})
         case([samples / "Mountains.jpg"], "Passport sheet")
         case([samples / "Mountains.jpg"], "Watermark", {"text": "Deskvert"})
