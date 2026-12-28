@@ -162,6 +162,7 @@ BLURBS = {
     "data.csv": "A table that opens anywhere",
     "data.tidy": "Indented and easy to read",
     "data.minify": "Smallest, without spaces",
+    "data.md": "A table for READMEs and notes",
     "textdoc.pdf": "A clean A4 document",
     "textdoc.html": "A web page",
     "textdoc.docx": "Edit it in Word",

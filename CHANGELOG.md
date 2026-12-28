@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Tables to Markdown:** a CSV or TSV file, or the first sheet of an Excel workbook, becomes a Markdown table
+  for READMEs, GitHub, Notion or Obsidian. Characters Markdown would read as formatting are escaped, line breaks in
+  a cell become <br>, columns of numbers line up on the right, and every cell is read back from the table.
+
 ## 1.17.0
 
 ### A new look, and a progress card that tells the truth
