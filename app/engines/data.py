@@ -15,6 +15,8 @@
 - Excel workbooks (read without Excel): the first sheet as records, or every
   sheet as its own CSV ("sheets").
 - vCard contacts (.vcf, also old phones' quoted-printable) <-> CSV / Excel.
+- md:     CSV / TSV / the first sheet of a workbook -> a Markdown table (GitHub style), cells
+          escaped so they read exactly as written; columns of numbers aligned right.
 
 Every output is read back and compared with the source.
 """
@@ -941,6 +943,93 @@ def reflow(src: Path, out: Path, minify: bool, notes: list[str]) -> None:
     notes.append(f"Checked: every value is identical. {before:,} → {after:,} bytes.")
 
 
+# ---------------------------------------------------------------- Markdown table
+
+MD_ESCAPE = re.compile(r"([\\`*_\[\]<|~&])")  # what a Markdown table cell would otherwise read as markup
+MD_NUMBER = re.compile(r"[-+]?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?%?")
+MD_PAD = 30  # columns are padded to line up, up to this width
+
+
+def _cell_text(v) -> str:
+    """A workbook value as Excel shows it, near enough: numbers without a trailing .0, dates without midnight."""
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, float):
+        return str(int(v)) if v.is_integer() and abs(v) < 1e15 else repr(v)
+    if hasattr(v, "isoformat"):
+        if hasattr(v, "hour") and hasattr(v, "date") and (v.hour, v.minute, v.second, v.microsecond) == (0, 0, 0, 0):
+            return v.date().isoformat()
+        return v.isoformat(sep=" ") if hasattr(v, "date") else v.isoformat()
+    return str(v)
+
+
+def _md_cell(text: str) -> str:
+    return MD_ESCAPE.sub(r"\\\1", text.strip()).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
+
+
+def _md_split(line: str) -> list[str]:
+    """A table line back into its cells: | that isn't escaped ends a cell, \\x is x, <br> is a line break."""
+    body = line.strip()
+    if not (body.startswith("|") and body.endswith("|")):
+        raise VerificationError("a table line is broken")
+    cells, cur, i, end = [], "", 1, len(body) - 1
+    while i < end:
+        if body[i] == "\\" and i + 1 < end:
+            cur += body[i + 1]
+            i += 2
+        elif body.startswith("<br>", i):
+            cur += "\n"
+            i += 4
+        elif body[i] == "|":
+            cells.append(cur)
+            cur, i = "", i + 1
+        else:
+            cur += body[i]
+            i += 1
+    if i != end:
+        raise VerificationError("a table line is broken")
+    cells.append(cur)
+    return [c.strip(" ") for c in cells]
+
+
+def to_markdown(src: Path, out: Path, notes: list[str]) -> None:
+    if src.suffix.lower() in (".xlsx", ".xlsm"):
+        rows = [[_cell_text(v) for v in r] for r in _xlsx_rows(src)]
+        notes.append("The first sheet, with values as Excel last calculated them.")
+    else:
+        rows = _read_table(src, notes)
+    width = max(len(r) for r in rows)
+    rows = [list(r) + [""] * (width - len(r)) for r in rows]
+    cells = [[_md_cell(v) for v in r] for r in rows]
+    right = [bool(filled) and all(MD_NUMBER.fullmatch(v) for v in filled)
+             for filled in ([r[i].strip() for r in rows[1:] if r[i].strip()] for i in range(width))]
+    widths = [min(MD_PAD, max(3, *(len(r[i]) for r in cells))) for i in range(width)]
+
+    def line(r: list[str]) -> str:
+        return "| " + " | ".join(c.ljust(w) for c, w in zip(r, widths)) + " |"
+
+    rule = "| " + " | ".join(("-" * (w - 1) + ":") if a else "-" * w for w, a in zip(widths, right)) + " |"
+    text = "\n".join([line(cells[0]), rule] + [line(r) for r in cells[1:]]) + "\n"
+    Path(long_path(out)).write_text(text, encoding="utf-8", newline="\n")
+
+    back = Path(long_path(out)).read_text(encoding="utf-8").split("\n")
+    if back[-1] != "" or len(back) != len(rows) + 2:
+        raise VerificationError("the table has a different number of rows")
+    if not re.fullmatch(r"\|( -+:? \|)+", back[1]):
+        raise VerificationError("the table's header line is broken")
+    got = [_md_split(x) for x in [back[0]] + back[2:-1]]
+    want = [[v.strip().replace("\r\n", "\n").replace("\r", "\n") for v in r] for r in rows]
+    if got != want:
+        raise VerificationError("a cell changed on the way to Markdown")
+    notes.insert(0, f"Checked: {_n(len(rows) - 1, 'row')} × {_n(width, 'column')}, every cell read back from the table.")
+    if any("\n" in v for r in rows for v in r):
+        notes.append("Line breaks inside a cell are written as <br>, which Markdown tables need.")
+    if any(right):
+        notes.append("Columns of numbers are aligned right.")
+
+
 def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
     notes: list[str] = []
     src = sources[0]
@@ -967,6 +1056,8 @@ def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
         vcard_to_table(src, out, fmt[1:], notes)
     elif fmt == "vcf":
         table_to_vcard(src, out, notes)
+    elif fmt == "md":
+        to_markdown(src, out, notes)
     elif fmt == "jsonl":
         to_jsonl(src, out, notes)
     elif fmt == "csv":

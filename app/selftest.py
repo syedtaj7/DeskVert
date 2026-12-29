@@ -221,6 +221,7 @@ def run(folder: Path) -> int:
         if zipped:
             case([zipped], "Extract", name="zip->Extract")
         case([extras["csv"]], "XLSX")
+        case([extras["csv"]], "Markdown", name="csv->Markdown table")
         case([extras["json"]], "Tidy")
         case([extras["md"]], "PDF")
         case([extras["scan"]], "Read text")
@@ -255,6 +256,7 @@ def run(folder: Path) -> int:
         case([extras["events"]], "Calendar", name="csv->Calendar (ICS)")
         case([extras["ipynb"]], "HTML", name="ipynb->HTML")
         case([extras["srt"]], "Shift timing", {"seconds": "+1.5"}, name="srt->Shift timing")
+        case([extras["srt"]], "TXT", name="srt->TXT (transcript)")
         case([samples / "Mountains.jpg"], "Crop", {"ratio": "1:1 square"})
         case([samples / "Mountains.jpg"], "Passport sheet")
         case([samples / "Mountains.jpg"], "Watermark", {"text": "Deskvert"})
