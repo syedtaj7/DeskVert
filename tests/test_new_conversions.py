@@ -304,6 +304,52 @@ def test_csv_to_sqlite_offered_only_for_tables(tmp_path):
     (tmp_path / "c.json").write_text("[1]", encoding="utf-8")
     offers, _ = offers_for([tmp_path / "c.json"], Settings())
     assert "SQLite" not in [o.target.label for o in offers]
+def test_csv_to_markdown_table(tmp_path):
+    from app.engines.data import _md_split
+
+    src = tmp_path / "Prices.csv"
+    src.write_text('Item,Price,Note\r\nTea,2.50,"a|b *bold* _x_ \\ <br> [link](u)"\r\n'
+                   'Rice,1,000,"two\nlines"\r\nSalt,-3,\r\n', encoding="utf-8", newline="")
+    res = convert([src], "Markdown")
+    out = res["path"]
+    assert out.name == "Prices.md"
+    lines = out.read_text(encoding="utf-8").splitlines()
+    assert lines[0].startswith("| Item") and len(lines) == 5
+    rule = [c.strip() for c in lines[1].split("|")[1:-1]]
+    assert [c.endswith(":") for c in rule] == [False, True, False, False]  # a ragged row added column 4
+    cells = [_md_split(x) for x in [lines[0]] + lines[2:]]
+    assert cells[0] == ["Item", "Price", "Note", ""]
+    assert cells[1] == ["Tea", "2.50", "a|b *bold* _x_ \\ <br> [link](u)", ""]
+    assert cells[2] == ["Rice", "1", "000", "two\nlines"]
+    assert "a\\|b \\*bold\\* \\_x\\_ \\\\ \\<br> \\[link\\](u)" in lines[2]
+    assert "two<br>lines" in lines[3]
+    assert any("every cell read back" in n for n in res["notes"])
+
+
+def test_markdown_table_aligns_numbers_right(tmp_path):
+    src = tmp_path / "Scores.tsv"
+    src.write_text("Name\tScore\tShare\nAsha\t1,250\t12.5%\nRavi\t-7\t3%\n", encoding="utf-8")
+    lines = convert([src], "Markdown")["path"].read_text(encoding="utf-8").splitlines()
+    rule = [c.strip() for c in lines[1].split("|")[1:-1]]
+    assert [c.endswith(":") for c in rule] == [False, True, True]
+
+
+def test_first_sheet_to_markdown_table(tmp_path):
+    import datetime
+
+    from openpyxl import Workbook
+
+    book = tmp_path / "Team.xlsx"
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Name", "Joined", "Hours", "Lead"])
+    ws.append(["Asha", datetime.datetime(2026, 1, 5), 7.5, True])
+    ws.append(["Ravi", datetime.datetime(2026, 2, 1, 9, 30), 8, None])
+    wb.create_sheet("Other").append(["not this one"])
+    wb.save(book)
+    text = convert([book], "Markdown")["path"].read_text(encoding="utf-8")
+    assert "2026-01-05 " in text and "2026-02-01 09:30:00" in text and "TRUE" in text
+    assert "7.5" in text and "| 8 " in text and "not this one" not in text
 
 
 def test_not_a_database(tmp_path):
@@ -397,6 +443,64 @@ def test_checksum(tmp_path):
     b.write_text("hi")
     two = convert([a, b], "Checksum")["path"]
     assert len(two.read_text().splitlines()) == 2
+
+
+def test_table_of_events_to_a_calendar(tmp_path):
+    from app.engines.ics import read_events
+
+    src = tmp_path / "Trip plan.csv"
+    src.write_text("Subject,Start Date,Start Time,End Date,End Time,All Day Event,Location,Description\n"
+                   "Train to Hampi,20/11/2026,9:30 AM,,1:00 PM,,Platform 4,\"Seats 12, 13; bring snacks\"\n"
+                   "Temple visit,21/11/2026,,23/11/2026,,TRUE,Hampi,\"Two lines\nhere\"\n"
+                   "Call home,22/11/2026,19:00,,,,,\n"
+                   ",,,,,,,\n", encoding="utf-8")
+    res = convert([src], "Calendar")
+    out = res["path"]
+    assert out.name == "Trip plan.ics"
+    raw = out.read_bytes()
+    assert raw.startswith(b"BEGIN:VCALENDAR\r\n") and raw.count(b"BEGIN:VEVENT") == 3
+    assert all(len(line) <= 75 for line in raw.split(b"\r\n"))
+    events = read_events(raw.decode("utf-8"))
+    assert [e["Title"] for e in events] == ["Train to Hampi", "Temple visit", "Call home"]
+    assert events[0]["Start"] == "2026-11-20 09:30" and events[0]["End"] == "2026-11-20 13:00"
+    assert events[0]["Description"] == "Seats 12, 13; bring snacks" and events[0]["Location"] == "Platform 4"
+    assert events[1]["All day"] == "yes" and events[1]["End"] == "2026-11-24"  # .ics ends on the day after
+    assert events[1]["Description"] == "Two lines\nhere"
+    assert events[2]["End"] == "2026-11-22 20:00"  # no end: one hour
+    assert any("day/month/year" in n for n in res["notes"])
+
+
+def test_calendar_from_iso_dates_time_zones_and_repeats(tmp_path):
+    from app.engines.ics import read_events
+
+    src = tmp_path / "Classes.tsv"
+    src.write_text("Title\tStart\tEnd\tTime zone\tRepeats\n"
+                   "Machine Learning\t2026-12-26T10:00\t2026-12-26T12:30\tAsia/Kolkata\tweekly\n"
+                   "Stand-up\t2026-12-28 07:00\t2026-12-28 07:15\tUTC\tdaily\n"
+                   "Exam ends\t3 Jan 2027\t\t\t\n", encoding="utf-8")
+    out = convert([src], "Calendar")["path"]
+    text = out.read_text(encoding="utf-8")
+    assert "DTSTART;TZID=Asia/Kolkata:20261226T100000" in text and "RRULE:FREQ=WEEKLY" in text
+    assert "DTSTART:20261228T070000Z" in text
+    events = read_events(text)
+    assert [(e["Title"], e["Repeats"]) for e in events] == [
+        ("Machine Learning", "weekly"), ("Stand-up", "daily"), ("Exam ends", "")]
+    assert events[2]["All day"] == "yes" and events[2]["Start"] == "2027-01-03"
+
+
+def test_calendar_is_only_offered_for_tables_of_events(tmp_path):
+    events = tmp_path / "plan.csv"
+    events.write_text("Event,Date\nDiwali,2026-11-08\n", encoding="utf-8")
+    prices = tmp_path / "prices.csv"
+    prices.write_text("Item,Price\nTea,2\n", encoding="utf-8")
+    assert "Calendar" in [o.target.label for o in offers_for([events], Settings())[0]]
+    assert "Calendar" not in [o.target.label for o in offers_for([prices], Settings())[0]]
+
+
+def test_unreadable_date_in_a_table_of_events(tmp_path):
+    src = tmp_path / "bad.csv"
+    src.write_text("Title,Start\nParty,next friday\n", encoding="utf-8")
+    assert "Row 2" in convert([src], "Calendar", ok=False)["error"]
 
 
 # ---------------------------------------------------------------- the picker still builds for every new kind

@@ -535,9 +535,9 @@ def _trace(src: Path, out: Path, opts: dict) -> list[str]:
         im = paper.convert("L").point(lambda v: 255 if v > 127 else 0).convert("RGBA")
     buf = io.BytesIO()
     im.save(buf, "PNG")
-    svg = vtracer.convert_raw_image_to_svg(buf.getvalue(), img_format="png",
-                                           colormode="binary" if bw else "color", hierarchical="stacked",
-                                           mode="spline", **TRACE_DETAIL.get(detail, TRACE_DETAIL["Logo or icon"]))
+    config = vtracer.Config(clustering="bw" if bw else "color-cluster", hierarchical="stacked", mode="spline",
+                            **TRACE_DETAIL.get(detail, TRACE_DETAIL["Logo or icon"]))
+    svg = config.convert_bytes(buf.getvalue(), format="png")
     if "<path" not in svg:
         raise ConversionError("Nothing could be traced in this picture (it may be blank).")
     Path(long_path(out)).write_text(svg, encoding="utf-8")
