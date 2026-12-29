@@ -59,6 +59,8 @@ PAIRS = [
     (".azw3", "EPUB", "azw3-to-epub", "AZW3", "EPUB"), (".azw3", "PDF", "azw3-to-pdf", "AZW3", "PDF"),
     (".mov", "GIF", "mov-to-gif", "MOV", "GIF"), (".csv", "SQLite", "csv-to-sqlite", "CSV", "SQLite"),
     (".srt", "TXT", "srt-to-txt", "SRT", "text"),
+    (".csv", "Markdown", "csv-to-markdown", "CSV", "Markdown"),
+    (".xlsx", "Markdown", "excel-to-markdown", "Excel", "Markdown"),
 ]
 
 ABOUT = {  # one plain line about each format named on a page

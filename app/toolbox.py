@@ -302,6 +302,7 @@ DATA_JSON = Target("data.json", "JSON", ".json")
 DATA_CSV = Target("data.csv", "CSV", ".csv")
 DATA_TIDY = Target("data.tidy", "Tidy", ".json", suffix=" (tidy)")
 DATA_MINIFY = Target("data.minify", "Minify", ".json", suffix=" (min)")
+DATA_MD = Target("data.md", "Markdown", ".md")
 
 TEXT_PDF = Target("textdoc.pdf", "PDF", ".pdf")
 TEXT_HTML = Target("textdoc.html", "HTML", ".html")
@@ -586,7 +587,9 @@ def sheet_offers(files: list[Path]) -> list[Offer]:
     return [_offer(DATA_SHEETS, "every sheet", ["One CSV per sheet, values as Excel last calculated them."], [], books),
             _offer(DATA_JSON, "records", ["The first sheet; the first row names the fields."], [], books),
             _offer(DATA_YAML, "records", ["The first sheet; the first row names the fields."], [], books),
-            _offer(DATA_XML, "records", ["The first sheet; the first row names the fields."], [], books)]
+            _offer(DATA_XML, "records", ["The first sheet; the first row names the fields."], [], books),
+            _offer(DATA_MD, "table", ["The first sheet as a Markdown table, values as Excel last calculated "
+                                      "them; the first row is the header."], [], books)]
 
 
 def _csv_header(p: Path) -> list[str]:
@@ -796,6 +799,9 @@ def data_offers(files: list[Path], excel_installed: bool) -> list[Offer]:
         offers.append(_offer(SQLITE_DB, "database table", [
             "One table named after the file; the first row names the columns.",
             "Columns of numbers become numbers; values like 007 or 1.50 stay exactly as written."], [], tables))
+        offers.append(_offer(DATA_MD, "table", [
+            "A Markdown table for READMEs, GitHub, Notion or Obsidian; the first row is the header.",
+            "Every cell reads exactly as written; columns of numbers line up on the right."], [], tables))
         from .engines.geo import csv_columns
 
         maps = [p for p in tables if kinds[p] == "csv" and csv_columns(_csv_header(p))]
