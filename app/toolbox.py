@@ -266,6 +266,7 @@ IMG_WMARK = Target("imgedit.wmark", "Watermark", "*", suffix=" (watermarked)", a
 IMG_SVG = Target("imgedit.svg", "SVG", ".svg", suffix=" (traced)")
 SQLITE_XLSX = Target("sqlitedb.xlsx", "XLSX", ".xlsx")
 SQLITE_CSV = Target("sqlitedb.csv", "CSV per table", "", folder="tables")
+SQLITE_DB = Target("sqlitedb.db", "SQLite", ".db")
 CONFIG_JSON = Target("config.json", "JSON", ".json")
 CONFIG_YAML = Target("config.yaml", "YAML", ".yaml")
 ICS_CSV = Target("ics.csv", "CSV", ".csv")
@@ -274,6 +275,7 @@ NB_HTML = Target("notebook.html", "HTML", ".html")
 NB_MD = Target("notebook.md", "Markdown", ".md")
 NB_PY = Target("notebook.py", "Python", ".py")
 SUB_SHIFT = Target("subtitle.shift", "Shift timing", "*", suffix=" (shifted)", ask=True)
+SUB_TXT = Target("subtitle.txt", "TXT", ".txt")
 HASH = Target("hash.sha256", "Checksum", ".sha256", combine=True)
 RENAME = Target("rename.copies", "Rename", "", combine=True, folder="renamed", suffix=" (renamed)", ask=True)
 PAGE_PDF = Target("webpage.pdf", "Page as PDF", ".pdf")
@@ -426,6 +428,10 @@ def subtitle_offers(files: list[Path]) -> list[Offer]:
         srcs = [p for p in files if kinds[p] != t.fmt]
         if srcs:
             offers.append(_offer(t, SUB_CAPTIONS.get(t.fmt, ""), ["Saved as UTF-8; timings are kept."], [], srcs))
+    offers.append(_offer(SUB_TXT, "transcript", [
+        "Just the words, one subtitle per line, in time order. Lines repeated on screen are written once."], [
+        Option("times", "Time in front of each line", "toggle", False),
+    ], files))
     shiftable = [p for p in files if kinds[p] != "scc"]  # SCC is read, not written
     if not shiftable:
         return offers
@@ -787,6 +793,9 @@ def data_offers(files: list[Path], excel_installed: bool) -> list[Offer]:
         if tsvs:
             offers.append(_offer(DATA_CSV, "comma separated", ["Every cell the same."], [], tsvs))
         offers.append(_offer(DATA_YAML, "records", ["The first row names the fields."], [], tables))
+        offers.append(_offer(SQLITE_DB, "database table", [
+            "One table named after the file; the first row names the columns.",
+            "Columns of numbers become numbers; values like 007 or 1.50 stay exactly as written."], [], tables))
         from .engines.geo import csv_columns
 
         maps = [p for p in tables if kinds[p] == "csv" and csv_columns(_csv_header(p))]

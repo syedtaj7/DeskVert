@@ -9,8 +9,10 @@ What's ready, and what needs you (an account, a payment, or a public post).
 - In the app: **Report a problem** (names and folders hidden), Reduce motion, undo, low processor use.
 - On GitHub: issue forms (`.github/ISSUE_TEMPLATE`), [SECURITY.md](../SECURITY.md), [PRIVACY.md](../PRIVACY.md),
   install notes with system requirements and checksums in the README.
-- winget: manifests for the latest release in `packaging/winget/` (validated with `winget validate`); 1.16.0 submitted as microsoft/winget-pkgs#480353, 1.16.1 as #485663.
-  For a new release: `python tools/winget_manifest.py <version>`.
+- winget: `winget install Syedtaj7.Deskvert` (1.16.0 published 2026-12-25 from microsoft/winget-pkgs#480353).
+  Each tagged release is sent to winget by the `winget` job in `.github/workflows/release.yml` once the
+  `WINGET_TOKEN` secret is set (see 4 below). Manifests are also kept in `packaging/winget/`; to write them by
+  hand for a release: `python tools/winget_manifest.py <version>`.
 
 ## Needs you
 
@@ -32,11 +34,20 @@ Turned on; SECURITY.md points people there.
 - **Two monitors** with different scaling: the drop circle and the result card on the second one.
 - **Watch folder** and **WEBP downloads to JPG** with real downloads.
 
-### 4. winget (after signing, ideally)
+### 4. winget: automatic once a token is added
 
-Submit `packaging/winget/manifests/...` as a pull request to
-[microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) (or with `wingetcreate submit`). After it's
-merged: `winget install Syedtaj7.Deskvert`. Each new release needs a new manifest PR.
+Deskvert is in winget, so new versions are updates, which usually pass winget's automatic checks without waiting
+for a moderator. The `winget` job in the release workflow sends each tagged release there as a pull request from
+your fork, [syedtaj7/winget-pkgs](https://github.com/syedtaj7/winget-pkgs), using
+[WinGet Releaser](https://github.com/vedantmgoyal9/winget-releaser). It needs one repository secret:
+
+1. Create a **classic** personal access token (fine-grained tokens don't work with it) with the `public_repo` and
+   `workflow` scopes. `workflow` lets it bring your fork up to date when winget-pkgs changes its own workflows.
+2. Add it in this repository's Settings > Secrets and variables > Actions as a secret named `WINGET_TOKEN`.
+
+Without the secret the job is skipped and releases work as before. To submit by hand instead: write the
+manifests with `python tools/winget_manifest.py <version>` and open a pull request with them to
+[microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs).
 
 ### 5. Repository page and website: done (2026-11-14)
 
