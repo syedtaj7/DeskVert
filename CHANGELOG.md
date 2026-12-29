@@ -5,6 +5,10 @@
 - **Tables to Markdown:** a CSV or TSV file, or the first sheet of an Excel workbook, becomes a Markdown table
   for READMEs, GitHub, Notion or Obsidian. Characters Markdown would read as formatting are escaped, line breaks in
   a cell become <br>, columns of numbers line up on the right, and every cell is read back from the table.
+- **CSV to SQLite:** a CSV or TSV table becomes a SQLite database (.db) with one table named after the file, ready
+  for any SQL tool, Python or DB Browser. A column holds numbers only when every value in it reads back exactly as
+  written, so `007`, `1.50`, `+44` and long IDs stay text. Every cell is read back from the new database and
+  compared with the CSV before it's saved.
 
 ## 1.17.0
 
