@@ -177,6 +177,7 @@ BLURBS = {
     "imgedit.wmark": "Your name or © on the picture",
     "sqlitedb.xlsx": "Every table in Excel, read-only",
     "sqlitedb.csv": "One CSV per table",
+    "sqlitedb.db": "A database table any SQL tool opens",
     "config.json": "Settings as JSON",
     "config.yaml": "Settings as YAML",
     "ics.xlsx": "Every event as a row in Excel",

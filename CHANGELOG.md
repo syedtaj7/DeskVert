@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **CSV to SQLite:** a CSV or TSV table becomes a SQLite database (.db) with one table named after the file, ready
+  for any SQL tool, Python or DB Browser. A column holds numbers only when every value in it reads back exactly as
+  written, so `007`, `1.50`, `+44` and long IDs stay text. Every cell is read back from the new database and
+  compared with the CSV before it's saved.
+
 ## 1.17.0
 
 ### A new look, and a progress card that tells the truth
