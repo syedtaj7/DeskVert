@@ -181,6 +181,7 @@ BLURBS = {
     "config.yaml": "Settings as YAML",
     "ics.xlsx": "Every event as a row in Excel",
     "ics.csv": "Every event as a row",
+    "ics.ics": "Every row as an event in your calendar",
     "notebook.html": "Notes, code and charts in one page",
     "notebook.md": "Notes and code as Markdown",
     "notebook.py": "Just the code, as a script",

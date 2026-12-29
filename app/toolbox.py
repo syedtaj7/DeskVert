@@ -270,6 +270,7 @@ CONFIG_JSON = Target("config.json", "JSON", ".json")
 CONFIG_YAML = Target("config.yaml", "YAML", ".yaml")
 ICS_CSV = Target("ics.csv", "CSV", ".csv")
 ICS_XLSX = Target("ics.xlsx", "XLSX", ".xlsx")
+ICS_FROM_TABLE = Target("ics.ics", "Calendar", ".ics")
 NB_HTML = Target("notebook.html", "HTML", ".html")
 NB_MD = Target("notebook.md", "Markdown", ".md")
 NB_PY = Target("notebook.py", "Python", ".py")
@@ -797,6 +798,13 @@ def data_offers(files: list[Path], excel_installed: bool) -> list[Offer]:
         heads = {p: [h.strip().lower() for h in _csv_header(p)] for p in tables}
         people = [p for p in tables if any(h in ("name", "full name", "first name", "phone", "mobile", "email",
                                                  "e-mail") for h in heads[p])]
+        from .engines.ics import table_columns
+
+        events = [p for p in tables if table_columns(_csv_header(p))]
+        if events:
+            offers.append(_offer(ICS_FROM_TABLE, "calendar events", [
+                "One event per row (Title and Start, and End, Location, Notes... if there are such columns), "
+                "for Google Calendar, Outlook or Apple Calendar."], [], events))
         if people:
             offers.append(_offer(DATA_VCF, "phone contacts", ["One contact per row (name, phone, email...)."], [],
                                  people))

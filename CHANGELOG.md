@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Tables to calendars:** a CSV or TSV list of events (a title and a start, and an end, place or notes if you
+  have them) becomes an .ics calendar file that Google Calendar, Outlook and Apple Calendar import. Column names
+  are matched loosely (Google Calendar's own Subject, Start Date, Start Time... work), dates can be written
+  2026-11-20, 20/11/2026 or 20 Nov 2026, events without a time are all day, and repeats, time zones and
+  multi-line notes are kept. Every event is read back from the new calendar and compared with its row.
+
 ## 1.17.0
 
 ### A new look, and a progress card that tells the truth

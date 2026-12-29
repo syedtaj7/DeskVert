@@ -348,6 +348,64 @@ def test_checksum(tmp_path):
     assert len(two.read_text().splitlines()) == 2
 
 
+def test_table_of_events_to_a_calendar(tmp_path):
+    from app.engines.ics import read_events
+
+    src = tmp_path / "Trip plan.csv"
+    src.write_text("Subject,Start Date,Start Time,End Date,End Time,All Day Event,Location,Description\n"
+                   "Train to Hampi,20/11/2026,9:30 AM,,1:00 PM,,Platform 4,\"Seats 12, 13; bring snacks\"\n"
+                   "Temple visit,21/11/2026,,23/11/2026,,TRUE,Hampi,\"Two lines\nhere\"\n"
+                   "Call home,22/11/2026,19:00,,,,,\n"
+                   ",,,,,,,\n", encoding="utf-8")
+    res = convert([src], "Calendar")
+    out = res["path"]
+    assert out.name == "Trip plan.ics"
+    raw = out.read_bytes()
+    assert raw.startswith(b"BEGIN:VCALENDAR\r\n") and raw.count(b"BEGIN:VEVENT") == 3
+    assert all(len(line) <= 75 for line in raw.split(b"\r\n"))
+    events = read_events(raw.decode("utf-8"))
+    assert [e["Title"] for e in events] == ["Train to Hampi", "Temple visit", "Call home"]
+    assert events[0]["Start"] == "2026-11-20 09:30" and events[0]["End"] == "2026-11-20 13:00"
+    assert events[0]["Description"] == "Seats 12, 13; bring snacks" and events[0]["Location"] == "Platform 4"
+    assert events[1]["All day"] == "yes" and events[1]["End"] == "2026-11-24"  # .ics ends on the day after
+    assert events[1]["Description"] == "Two lines\nhere"
+    assert events[2]["End"] == "2026-11-22 20:00"  # no end: one hour
+    assert any("day/month/year" in n for n in res["notes"])
+
+
+def test_calendar_from_iso_dates_time_zones_and_repeats(tmp_path):
+    from app.engines.ics import read_events
+
+    src = tmp_path / "Classes.tsv"
+    src.write_text("Title\tStart\tEnd\tTime zone\tRepeats\n"
+                   "Machine Learning\t2026-12-26T10:00\t2026-12-26T12:30\tAsia/Kolkata\tweekly\n"
+                   "Stand-up\t2026-12-28 07:00\t2026-12-28 07:15\tUTC\tdaily\n"
+                   "Exam ends\t3 Jan 2027\t\t\t\n", encoding="utf-8")
+    out = convert([src], "Calendar")["path"]
+    text = out.read_text(encoding="utf-8")
+    assert "DTSTART;TZID=Asia/Kolkata:20261226T100000" in text and "RRULE:FREQ=WEEKLY" in text
+    assert "DTSTART:20261228T070000Z" in text
+    events = read_events(text)
+    assert [(e["Title"], e["Repeats"]) for e in events] == [
+        ("Machine Learning", "weekly"), ("Stand-up", "daily"), ("Exam ends", "")]
+    assert events[2]["All day"] == "yes" and events[2]["Start"] == "2027-01-03"
+
+
+def test_calendar_is_only_offered_for_tables_of_events(tmp_path):
+    events = tmp_path / "plan.csv"
+    events.write_text("Event,Date\nDiwali,2026-11-08\n", encoding="utf-8")
+    prices = tmp_path / "prices.csv"
+    prices.write_text("Item,Price\nTea,2\n", encoding="utf-8")
+    assert "Calendar" in [o.target.label for o in offers_for([events], Settings())[0]]
+    assert "Calendar" not in [o.target.label for o in offers_for([prices], Settings())[0]]
+
+
+def test_unreadable_date_in_a_table_of_events(tmp_path):
+    src = tmp_path / "bad.csv"
+    src.write_text("Title,Start\nParty,next friday\n", encoding="utf-8")
+    assert "Row 2" in convert([src], "Calendar", ok=False)["error"]
+
+
 # ---------------------------------------------------------------- the picker still builds for every new kind
 
 def test_picker_builds_for_new_kinds(tmp_path):
