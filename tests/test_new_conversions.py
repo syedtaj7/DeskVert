@@ -695,6 +695,46 @@ def test_scc_roll_up_lines(tmp_path):
     assert "FIRST LINE" in text and "SECOND LINE" in text
 
 
+def test_subtitles_to_a_transcript(tmp_path):
+    src = tmp_path / "Interview.srt"
+    src.write_text("2\n00:00:04,000 --> 00:00:06,000\n<i>And then</i> we left\nat dawn.\n\n"
+                   "1\n00:00:01,500 --> 00:00:03,000\n- Where were you?\n- Home &amp; dry.\n\n"
+                   "3\n00:01:02,000 --> 00:01:05,000\n<font color=\"red\">The end.</font>\n", encoding="utf-8")
+    out = convert([src], "TXT")["path"]
+    assert out.name == "Interview.txt"
+    assert out.read_text(encoding="utf-8").splitlines() == [
+        "- Where were you? - Home & dry.", "And then we left at dawn.", "The end."]
+    timed = convert([src], "TXT", {"times": True})["path"]
+    assert timed.read_text(encoding="utf-8").splitlines() == [
+        "[0:00:01] - Where were you? - Home & dry.", "[0:00:04] And then we left at dawn.", "[0:01:02] The end."]
+
+
+def test_rolling_captions_become_a_transcript_without_repeats():
+    from app.engines.subtitle import transcript
+
+    cues = [(0, 1000, "FIRST LINE"), (1000, 2000, "FIRST LINE\nSECOND LINE"),
+            (2000, 3000, "SECOND LINE\nTHIRD LINE"), (3000, 4000, "Fine.")]
+    assert transcript(cues, times=False) == ["FIRST LINE", "SECOND LINE", "THIRD LINE", "Fine."]
+
+
+def test_every_subtitle_format_offers_a_transcript(tmp_path):
+    for ext in (".srt", ".vtt", ".ass", ".smi", ".lrc", ".ttml", ".sub", ".scc"):
+        (tmp_path / ("a" + ext)).write_text("", encoding="utf-8")
+        offers, _ = offers_for([tmp_path / ("a" + ext)], Settings())
+        assert "TXT" in [o.target.label for o in offers], ext
+
+
+def test_scc_captions_to_a_transcript(tmp_path):
+    RU2, CR = (0x14, 0x25), (0x14, 0x2D)
+    twice = lambda c: [_scc_word(*c), _scc_word(*c)]  # noqa: E731
+    src = _scc(tmp_path / "news.scc", [
+        ("00:00:10:00", twice(RU2) + _scc_text("FIRST LINE") + twice(CR)),
+        ("00:00:12:00", _scc_text("SECOND LINE") + twice(CR)),
+    ])
+    lines = convert([src], "TXT")["path"].read_text(encoding="utf-8").splitlines()
+    assert lines == ["FIRST LINE", "SECOND LINE"]
+
+
 def test_not_an_scc_file(tmp_path):
     bad = tmp_path / "x.scc"
     bad.write_text("hello", encoding="ascii")

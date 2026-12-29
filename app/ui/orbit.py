@@ -187,6 +187,7 @@ BLURBS = {
     "notebook.md": "Notes and code as Markdown",
     "notebook.py": "Just the code, as a script",
     "subtitle.shift": "Fix subtitles that are out of sync",
+    "subtitle.txt": "Just the words, as a transcript",
     "hash.sha256": "A fingerprint to check files later",
     "webpage.pdf": "The whole page, sharp and searchable",
     "webpage.png": "The whole page as one long picture",
