@@ -26,6 +26,9 @@ sys.path.insert(0, str(ROOT))
 SITE = ROOT / "website"
 BASE = "https://deskvert-website.vercel.app"
 GENERIC = {"ZIP", "7Z", "TAR.GZ", "Checksum"}  # offered for every file: not listed per type
+# Sample contents for types whose offers depend on what's inside: a table with Title and Start columns is a
+# list of events, so it also becomes a calendar. Every other type is judged from an empty file.
+SAMPLES = {".csv": b"Title,Start\r\n", ".tsv": b"Title\tStart\r\n"}
 
 # (file type, the picker's label, page name, how people say the two formats)
 PAIRS = [
@@ -61,6 +64,7 @@ PAIRS = [
     (".srt", "TXT", "srt-to-txt", "SRT", "text"),
     (".csv", "Markdown", "csv-to-markdown", "CSV", "Markdown"),
     (".xlsx", "Markdown", "excel-to-markdown", "Excel", "Markdown"),
+    (".csv", "Calendar", "csv-to-ics", "CSV", "ICS"),
 ]
 
 ABOUT = {  # one plain line about each format named on a page
@@ -84,6 +88,7 @@ ABOUT = {  # one plain line about each format named on a page
     "WOFF2": "the smallest font format for websites", "SCC": "TV-style closed captions (Scenarist)",
     "AZW3": "the Kindle book format (books without DRM)",
     "SQLite": "a whole database in one file, which SQL tools, Python and many apps open",
+    "ICS": "the calendar file Google Calendar, Outlook and Apple Calendar import",
     "text": "plain text you can paste anywhere", "a smaller PDF": "the same PDF in a smaller file",
 }
 
@@ -106,7 +111,7 @@ def gather() -> dict:
     out = {}
     for ext in input_exts():
         p = folder / ("sample" + ext)
-        p.write_bytes(b"")
+        p.write_bytes(SAMPLES.get(ext, b""))
         try:
             offers, _ = offers_for([p], Settings())
         except Exception:  # noqa: BLE001 - a type the catalog can't judge from an empty file: left out

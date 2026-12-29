@@ -64,4 +64,5 @@
   <url><loc>https://deskvert-website.vercel.app/convert/srt-to-txt</loc></url>
   <url><loc>https://deskvert-website.vercel.app/convert/csv-to-markdown</loc></url>
   <url><loc>https://deskvert-website.vercel.app/convert/excel-to-markdown</loc></url>
+  <url><loc>https://deskvert-website.vercel.app/convert/csv-to-ics</loc></url>
 </urlset>
