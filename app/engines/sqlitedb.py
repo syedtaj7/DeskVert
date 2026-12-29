@@ -2,10 +2,16 @@
 
 - xlsx: one sheet per table
 - csv:  one CSV per table, in a new folder
+- db:   the other way: a CSV or TSV table -> a new SQLite database with one table
 
 The database is opened read-only, without even a lock file: the original can't
 change. Pictures and other binary values are written as "(binary, N bytes)".
 Every table is read back from the new file(s) and compared, row by row.
+
+A CSV becomes a database the careful way: a column holds numbers only when
+every value in it reads back exactly as written (so 007, 1.50, +44 and long
+IDs stay text), empty cells are left empty (NULL), and every cell is read back
+from the finished database and compared with the CSV.
 """
 
 from __future__ import annotations
@@ -17,8 +23,12 @@ from pathlib import Path
 
 from ..errors import ConversionError, VerificationError
 from ..paths import long_path
+from . import progress
 
 EXCEL_MAX_ROWS = 1_048_575  # plus the header row
+SQLITE_MAX_COLUMNS = 2000  # SQLite's own limit on columns in a table
+INT_RE = re.compile(r"0|-?[1-9]\d*")  # "-0", "007" and "+5" stay text
+REAL_RE = re.compile(r"-?(0|[1-9]\d*)\.\d*[1-9]")  # "1.50" stays text: a number would read back as 1.5
 
 
 def _connect(src: Path) -> sqlite3.Connection:
@@ -173,12 +183,141 @@ def _note(tables, notes: list[str], how: str) -> None:
         notes.append(f"{blobs:,} binary values (like pictures) are shown as their size.")
 
 
+# ---------------------------------------------------------------- CSV / TSV -> a new database
+
+def _as_int(text: str) -> int | None:
+    if INT_RE.fullmatch(text):
+        n = int(text)
+        if -(2 ** 63) <= n < 2 ** 63:  # what SQLite's INTEGER holds
+            return n
+    return None
+
+
+def _as_real(text: str) -> float | None:
+    if REAL_RE.fullmatch(text):
+        f = float(text)
+        if repr(f) == text:  # reads back character for character
+            return f
+    return None
+
+
+def column_type(values: list[str]) -> str:
+    """INTEGER, REAL or NUMERIC (a mix of both) when every filled value is a number that reads back exactly as
+    written; TEXT otherwise. Empty values don't count: they're stored as NULL."""
+    filled = [v for v in values if v != ""]
+    if not filled:
+        return "TEXT"
+    ints = [_as_int(v) is not None for v in filled]
+    if all(ints):
+        return "INTEGER"
+    if all(i or _as_real(v) is not None for i, v in zip(ints, filled)):
+        return "REAL" if not any(ints) else "NUMERIC"
+    return "TEXT"
+
+
+def _cell(text: str, kind: str):
+    if text == "":
+        return None
+    if kind == "TEXT":
+        return text
+    n = _as_int(text)
+    return n if n is not None else _as_real(text)
+
+
+def column_names(header: list[str], width: int) -> list[str]:
+    """Names SQLite accepts once quoted: never empty, never repeated (SQLite compares them without case)."""
+    used: set[str] = set()
+    out = []
+    for i in range(width):
+        base = (header[i].strip() if i < len(header) else "") or f"column {i + 1}"
+        name, k = base, 2
+        while name.lower() in used:
+            name, k = f"{base} ({k})", k + 1
+        used.add(name.lower())
+        out.append(name)
+    return out
+
+
+def table_name(stem: str) -> str:
+    name = stem.strip() or "data"
+    if name.lower().startswith("sqlite_"):  # SQLite keeps these names for itself
+        name = "t_" + name
+    return name
+
+
+def _q(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def from_table(src: Path, out: Path, notes: list[str]) -> None:
+    from .data import _read_table
+
+    rows = _read_table(src, notes)
+    header, body = rows[0], rows[1:]
+    width = max(len(r) for r in rows)
+    if width > SQLITE_MAX_COLUMNS:
+        raise ConversionError(f"SQLite holds at most {SQLITE_MAX_COLUMNS:,} columns in a table; this file has "
+                              f"{width:,}.")
+    cols = column_names(header, width)
+    body = [r + [""] * (width - len(r)) for r in body]
+    types = [column_type([r[i] for r in body]) for i in range(width)]
+    name = table_name(src.stem)
+
+    # Built in memory and written in one go: no journal files next to it, and no limit on the folder's path.
+    con = sqlite3.connect(":memory:")
+    try:
+        con.execute(f"CREATE TABLE {_q(name)} ({', '.join(f'{_q(c)} {t}' for c, t in zip(cols, types))})")
+        insert = f"INSERT INTO {_q(name)} VALUES ({', '.join('?' * width)})"
+        step = max(1, len(body) // 50)
+        for start in range(0, len(body), step):
+            con.executemany(insert, [[_cell(v, t) for v, t in zip(r, types)] for r in body[start:start + step]])
+            progress.step(min(start + step, len(body)), len(body))
+        con.commit()
+        data = con.serialize()
+    except sqlite3.Error as e:
+        raise ConversionError(f"The database couldn't be made ({e}).") from e
+    finally:
+        con.close()
+    Path(long_path(out)).write_bytes(data)
+
+    # Read the saved file back, as any app would open it, and compare every cell with the CSV.
+    back = sqlite3.connect(":memory:")
+    try:
+        back.deserialize(Path(long_path(out)).read_bytes())
+        if back.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+            raise VerificationError("the database is damaged")
+        tables = [r[0] for r in back.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        if tables != [name]:
+            raise VerificationError("the table is missing")
+        info = back.execute(f"PRAGMA table_info({_q(name)})").fetchall()
+        if [(r[1], r[2]) for r in info] != list(zip(cols, types)):
+            raise VerificationError("the columns don't match the table")
+        got = [["" if v is None else str(v) for v in r] for r in back.execute(f"SELECT * FROM {_q(name)}")]
+    except sqlite3.Error as e:
+        raise VerificationError(f"the database can't be read back ({e})") from e
+    finally:
+        back.close()
+    if got != body:
+        raise VerificationError("a value changed on the way into the database")
+
+    numeric = sum(1 for t in types if t != "TEXT")
+    notes.insert(0, f"Checked: the table {name} with {len(body):,} row{'s' if len(body) != 1 else ''} and "
+                    f"{width:,} column{'s' if width != 1 else ''}, every cell read back from the database.")
+    if numeric:
+        notes.append(f"{numeric:,} column{'s hold' if numeric != 1 else ' holds'} numbers; the rest stay text, "
+                     "so values like 007 or 1.50 are kept exactly as written.")
+    if cols[:len(header)] != header or width > len(header):
+        notes.append("Some column names were empty or repeated, so they were renamed.")
+
+
 def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
     notes: list[str] = []
     if fmt == "xlsx":
         to_xlsx(sources[0], out, notes)
     elif fmt == "csv":
         to_csvs(sources[0], out, notes)
+    elif fmt == "db":
+        from_table(sources[0], out, notes)
     else:
         raise ConversionError(f"Unknown database conversion: {fmt}")
     return notes

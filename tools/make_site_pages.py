@@ -60,7 +60,8 @@ PAIRS = [
     (".ttf", "WOFF", "ttf-to-woff", "TTF", "WOFF"), (".ttf", "WOFF2", "ttf-to-woff2", "TTF", "WOFF2"),
     (".woff2", "TTF / OTF", "woff2-to-ttf", "WOFF2", "TTF"), (".scc", "SRT", "scc-to-srt", "SCC", "SRT"),
     (".azw3", "EPUB", "azw3-to-epub", "AZW3", "EPUB"), (".azw3", "PDF", "azw3-to-pdf", "AZW3", "PDF"),
-    (".mov", "GIF", "mov-to-gif", "MOV", "GIF"), (".csv", "Calendar", "csv-to-ics", "CSV", "ICS"),
+    (".mov", "GIF", "mov-to-gif", "MOV", "GIF"), (".csv", "SQLite", "csv-to-sqlite", "CSV", "SQLite"),
+    (".csv", "Calendar", "csv-to-ics", "CSV", "ICS"),
 ]
 
 ABOUT = {  # one plain line about each format named on a page
@@ -83,6 +84,7 @@ ABOUT = {  # one plain line about each format named on a page
     "VTT": "the subtitle format web video players use", "TTF": "a desktop font", "WOFF": "a font made for websites",
     "WOFF2": "the smallest font format for websites", "SCC": "TV-style closed captions (Scenarist)",
     "AZW3": "the Kindle book format (books without DRM)",
+    "SQLite": "a whole database in one file, which SQL tools, Python and many apps open",
     "ICS": "the calendar file Google Calendar, Outlook and Apple Calendar import",
     "text": "plain text you can paste anywhere", "a smaller PDF": "the same PDF in a smaller file",
 }

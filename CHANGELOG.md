@@ -7,6 +7,10 @@
   are matched loosely (Google Calendar's own Subject, Start Date, Start Time... work), dates can be written
   2026-11-20, 20/11/2026 or 20 Nov 2026, events without a time are all day, and repeats, time zones and
   multi-line notes are kept. Every event is read back from the new calendar and compared with its row.
+- **CSV to SQLite:** a CSV or TSV table becomes a SQLite database (.db) with one table named after the file, ready
+  for any SQL tool, Python or DB Browser. A column holds numbers only when every value in it reads back exactly as
+  written, so `007`, `1.50`, `+44` and long IDs stay text. Every cell is read back from the new database and
+  compared with the CSV before it's saved.
 
 ## 1.17.0
 
