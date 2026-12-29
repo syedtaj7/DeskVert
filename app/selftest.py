@@ -127,6 +127,10 @@ def _make_extras(folder: Path) -> dict[str, Path]:
     files["ics"] = folder / "Family.ics"
     files["ics"].write_bytes(b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Dentist\r\nDTSTART:20261120T093000\r\n"
                              b"END:VEVENT\r\nEND:VCALENDAR\r\n")
+    files["events"] = folder / "Trip plan.csv"
+    files["events"].write_text("Subject,Start Date,Start Time,End Time,Location\n"
+                               "Train to Hampi,2026-11-20,09:30,13:00,Platform 4\n"
+                               "Virupaksha Temple,2026-11-21,,,Hampi\n", encoding="utf-8")
     files["ipynb"] = folder / "Sales.ipynb"
     files["ipynb"].write_text('{"nbformat": 4, "metadata": {}, "cells": [{"cell_type": "markdown", "source": '
                               '"# Sales for the month of November"}, {"cell_type": "code", "source": '
@@ -217,6 +221,7 @@ def run(folder: Path) -> int:
         if zipped:
             case([zipped], "Extract", name="zip->Extract")
         case([extras["csv"]], "XLSX")
+        case([extras["csv"]], "Markdown", name="csv->Markdown table")
         case([extras["json"]], "Tidy")
         case([extras["md"]], "PDF")
         case([extras["scan"]], "Read text")
@@ -245,10 +250,13 @@ def run(folder: Path) -> int:
         # 1.11: new conversions (each engine bundled and working)
         case([extras["docx"]], "Markdown", name="docx->Markdown (no Office)")
         case([extras["db"]], "XLSX", name="sqlite->XLSX")
+        case([extras["csv"]], "SQLite", name="csv->SQLite")
         case([extras["ini"]], "JSON", name="ini->JSON")
         case([extras["ics"]], "CSV", name="ics->CSV")
+        case([extras["events"]], "Calendar", name="csv->Calendar (ICS)")
         case([extras["ipynb"]], "HTML", name="ipynb->HTML")
         case([extras["srt"]], "Shift timing", {"seconds": "+1.5"}, name="srt->Shift timing")
+        case([extras["srt"]], "TXT", name="srt->TXT (transcript)")
         case([samples / "Mountains.jpg"], "Crop", {"ratio": "1:1 square"})
         case([samples / "Mountains.jpg"], "Passport sheet")
         case([samples / "Mountains.jpg"], "Watermark", {"text": "Deskvert"})

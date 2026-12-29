@@ -95,7 +95,7 @@ To read a selection, Deskvert copies it and then puts your clipboard back exactl
 | 📄 **PDF toolkit** | **Sign** with your name in handwriting or a picture of your signature · **Compress** to a size limit (under 200 KB, 500 KB, 1 MB, 2 MB, or your own) at the best quality that fits, or by level · **Lock / Unlock** with an AES-256 password · **Split** in half, every N pages, by ranges or every page · keep or remove **Pages** (`1-3, 7, 10-end`) · **Reorder** or **Reverse** · **Rotate** · page **Numbers** · **2, 4, 6 or 9 pages per sheet** · **Watermark** · **Flatten** forms · **Clean info** (author, dates, hidden data) · **Grayscale** · save the **Pictures** inside · **Merge** · pictures and PDFs **combined** into one PDF · → **Markdown**, **HTML**, **EPUB**, **TIFF**, **one long image**, **CBZ** |
 | 🔍 **Read text (OCR)** | Text from photos and scanned PDFs, or a **searchable PDF** that looks exactly like the scan. Uses the engine built into Windows, so nothing extra is downloaded. Sideways scans are turned upright automatically. |
 | 📦 **Zip & extract** | ZIP the selected files · extract **ZIP, 7Z, RAR, TAR, GZ, BZ2, XZ, ZST, CAB, ISO** · repack any archive as a ZIP |
-| 📊 **Data files** | CSV / TSV / Excel / JSON / **YAML** / **TOML** / **XML** / **JSON Lines** into each other · Excel sheets → CSV each, without Excel · **vCard contacts** ↔ CSV / Excel · **tidy** or **minify** JSON. Values like `007`, `1.50` and long IDs stay exactly as written. |
+| 📊 **Data files** | CSV / TSV / Excel / JSON / **YAML** / **TOML** / **XML** / **JSON Lines** into each other · Excel sheets → CSV each, without Excel · CSV / TSV → a **SQLite database** · CSV / TSV / Excel → a **Markdown table** · a CSV list of events → a **calendar (.ics)** · **vCard contacts** ↔ CSV / Excel · **tidy** or **minify** JSON. Values like `007`, `1.50` and long IDs stay exactly as written. |
 | 🗺️ **Maps** | **GeoJSON, KML, KMZ, GPX** and **Shapefiles** into each other, to CSV or Excel, and a CSV with coordinates → map file |
 | 🧊 **3D models** | **STL, OBJ, PLY, 3MF, GLB/glTF** into each other, plus a shaded **picture** of the model |
 | 📐 **CAD** | **DXF** → **PDF**, **SVG** or **PNG**, without AutoCAD |
@@ -105,7 +105,7 @@ To read a selection, Deskvert copies it and then puts your clipboard back exactl
 | 📝 **Markdown** | → **PDF** (A4, with headings, tables, code and images) · **HTML** · **Word** |
 | 🖼️ **Picture edits** | **Trace to SVG** (logos, icons, drawings) · **Turn** left, right or upside down · **Mirror** · **Grayscale** · **Resize** (half, 1920, 1280 or 1080 px) · **Clean info**: removes location, camera and date before you share (JPG and PNG aren't re-encoded) · **Long image**: several pictures stitched one under the other |
 | 📚 **E-books** | **EPUB, MOBI, FB2**, comics (**CBZ, CBR, CB7, CBT**) and XPS → **PDF**, **EPUB** or **TXT** · Markdown, HTML, TXT and PDF → **EPUB** · PDF → **CBZ**. No e-book software needed. |
-| 💬 **Subtitles** | **SRT, WebVTT, ASS/SSA, SAMI, TTML, LRC, MicroDVD** into each other, saved as UTF-8 |
+| 💬 **Subtitles** | **SRT, WebVTT, ASS/SSA, SAMI, TTML, LRC, MicroDVD** into each other, saved as UTF-8 · any of them (and SCC captions) → a plain-text **transcript**, with or without times |
 
 <img src="docs/readme/divider.svg" width="100%" alt="">
 
@@ -128,8 +128,8 @@ can become, or read the [short guide for each conversion](https://deskvert-websi
 | **Apple:** Pages, Numbers, Keynote | The preview saved inside, as PDF or JPG |
 | **Excel:** XLSX, XLS, ODS | PDF, XLSX, CSV (first sheet), ODS, XLS |
 | **PowerPoint:** PPTX, PPT, ODP | PDF, PPTX, ODP, PPT, PNG or JPG slides |
-| **Data:** CSV, TSV, JSON | XLSX, JSON, CSV, tidy or minified JSON |
-| **Databases (SQLite), settings (INI, .env, .properties), calendars (.ics)** | Excel or CSV per table; JSON or YAML; events as a table |
+| **Data:** CSV, TSV, JSON | XLSX, JSON, CSV, SQLite database, Markdown table, tidy or minified JSON |
+| **Databases (SQLite), settings (INI, .env, .properties), calendars (.ics)** | Excel or CSV per table; JSON or YAML; events as a table, and a table of events back to a calendar |
 | **Markdown, Jupyter notebooks** | PDF, HTML, DOCX; notebooks to HTML (with charts), Markdown, Python |
 | **Archives:** ZIP, 7Z, RAR, TAR, GZ, BZ2, XZ, ZST, CAB, ISO | Extract into a new folder, or repack as ZIP |
 | **Audio, video** | Into each other, Trim; a still picture, a frames sheet or a GIF from a video; its sound |

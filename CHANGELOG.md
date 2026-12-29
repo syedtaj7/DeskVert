@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Tables to calendars:** a CSV or TSV list of events (a title and a start, and an end, place or notes if you
+  have them) becomes an .ics calendar file that Google Calendar, Outlook and Apple Calendar import. Column names
+  are matched loosely (Google Calendar's own Subject, Start Date, Start Time... work), dates can be written
+  2026-11-20, 20/11/2026 or 20 Nov 2026, events without a time are all day, and repeats, time zones and
+  multi-line notes are kept. Every event is read back from the new calendar and compared with its row.
+- **Tables to Markdown:** a CSV or TSV file, or the first sheet of an Excel workbook, becomes a Markdown table
+  for READMEs, GitHub, Notion or Obsidian. Characters Markdown would read as formatting are escaped, line breaks in
+  a cell become <br>, columns of numbers line up on the right, and every cell is read back from the table.
+- **Subtitles to text:** any subtitle or caption file (SRT, WebVTT, ASS, SAMI, TTML, LRC, MicroDVD, SCC) becomes a
+  plain-text transcript: just the words, one line per subtitle in time order, with the time in front if you like.
+  Lines that captions repeat as they roll up the screen are written once, and every word is checked to be there.
+- **CSV to SQLite:** a CSV or TSV table becomes a SQLite database (.db) with one table named after the file, ready
+  for any SQL tool, Python or DB Browser. A column holds numbers only when every value in it reads back exactly as
+  written, so `007`, `1.50`, `+44` and long IDs stay text. Every cell is read back from the new database and
+  compared with the CSV before it's saved.
+
 ## 1.17.0
 
 ### A new look, and a progress card that tells the truth
