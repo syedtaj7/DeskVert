@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Excel to SQLite:** an Excel workbook becomes one SQLite database (.db) with a table for every sheet, named
+  like the sheet, each sheet's first row naming its columns. Values come as Excel last calculated them, columns
+  of numbers become numbers while `007` and `1.50` stay as written, and empty sheets are left out. Every cell of
+  every table is read back from the new database and compared with the sheet before it's saved.
 - **Tables to calendars:** a CSV or TSV list of events (a title and a start, and an end, place or notes if you
   have them) becomes an .ics calendar file that Google Calendar, Outlook and Apple Calendar import. Column names
   are matched loosely (Google Calendar's own Subject, Start Date, Start Time... work), dates can be written

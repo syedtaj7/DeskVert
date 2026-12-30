@@ -590,7 +590,10 @@ def sheet_offers(files: list[Path]) -> list[Offer]:
             _offer(DATA_YAML, "records", ["The first sheet; the first row names the fields."], [], books),
             _offer(DATA_XML, "records", ["The first sheet; the first row names the fields."], [], books),
             _offer(DATA_MD, "table", ["The first sheet as a Markdown table, values as Excel last calculated "
-                                      "them; the first row is the header."], [], books)]
+                                      "them; the first row is the header."], [], books),
+            _offer(SQLITE_DB, "every sheet a table", [
+                "One table per sheet, named like the sheet; each sheet's first row names the columns.",
+                "Columns of numbers become numbers; values like 007 or 1.50 stay exactly as written."], [], books)]
 
 
 def _csv_header(p: Path) -> list[str]:

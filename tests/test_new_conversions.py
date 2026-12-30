@@ -352,6 +352,40 @@ def test_first_sheet_to_markdown_table(tmp_path):
     assert "7.5" in text and "| 8 " in text and "not this one" not in text
 
 
+def test_workbook_to_sqlite_one_table_per_sheet(tmp_path):
+    import datetime
+
+    from openpyxl import Workbook
+
+    book = tmp_path / "Shop.xlsx"
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Items"
+    ws.append(["Item", "Price", "Code", "Added", "In stock"])
+    ws.append(["Tea", 2.5, "007", datetime.datetime(2026, 1, 5), True])
+    ws.append(["Rice", 12, "012", datetime.datetime(2026, 2, 1, 9, 30), False])
+    wb.create_sheet("items")  # an empty sheet: left out
+    staff = wb.create_sheet("ITEMS ")  # the same name to SQLite once trimmed: renamed
+    staff.append(["Name", "", "Name"])
+    staff.append(["Asha", "x", "Rao"])
+    wb.save(book)
+    res = convert([book], "SQLite")
+    out = res["path"]
+    assert out.name == "Shop.db"
+    assert any("2 tables (one per sheet)" in n for n in res["notes"])
+    assert any("1 empty sheet was left out" in n for n in res["notes"])
+    con = sqlite3.connect(out)
+    try:
+        assert [r[0] for r in con.execute("SELECT name FROM sqlite_master ORDER BY rowid")] == ["Items", "ITEMS (2)"]
+        assert [(r[1], r[2]) for r in con.execute('PRAGMA table_info("Items")')] == [
+            ("Item", "TEXT"), ("Price", "NUMERIC"), ("Code", "TEXT"), ("Added", "TEXT"), ("In stock", "TEXT")]
+        assert con.execute('SELECT * FROM "Items"').fetchall() == [
+            ("Tea", 2.5, "007", "2026-01-05", "TRUE"), ("Rice", 12, "012", "2026-02-01 09:30:00", "FALSE")]
+        assert [r[1] for r in con.execute('PRAGMA table_info("ITEMS (2)")')] == ["Name", "column 2", "Name (2)"]
+    finally:
+        con.close()
+
+
 def test_not_a_database(tmp_path):
     thumbs = tmp_path / "pictures.db"
     thumbs.write_bytes(b"\x00" * 64)
