@@ -64,7 +64,7 @@ PAIRS = [
     (".srt", "TXT", "srt-to-txt", "SRT", "text"),
     (".csv", "Markdown", "csv-to-markdown", "CSV", "Markdown"),
     (".xlsx", "Markdown", "excel-to-markdown", "Excel", "Markdown"),
-    (".csv", "Calendar", "csv-to-ics", "CSV", "ICS"),
+    (".csv", "Calendar", "csv-to-ics", "CSV", "ICS"), (".xlsx", "SQLite", "excel-to-sqlite", "Excel", "SQLite"),
 ]
 
 ABOUT = {  # one plain line about each format named on a page

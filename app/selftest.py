@@ -122,6 +122,16 @@ def _make_extras(folder: Path) -> dict[str, Path]:
     con.executemany("INSERT INTO items VALUES (?, ?)", [("Tea", 2.5), ("Rice", 1.25)])
     con.commit()
     con.close()
+    from openpyxl import Workbook
+
+    files["xlsx"] = folder / "Shop.xlsx"  # two sheets (1.18)
+    wb = Workbook()
+    wb.active.title = "Items"
+    for row in (["Item", "Price", "Code"], ["Tea", 2.5, "007"], ["Rice", 1.25, "012"]):
+        wb.active.append(row)
+    wb.create_sheet("Staff").append(["Name"])
+    wb["Staff"].append(["Asha"])
+    wb.save(files["xlsx"])
     files["ini"] = folder / "App.ini"
     files["ini"].write_text("[server]\nhost = example.com\nport = 8080\n", encoding="utf-8")
     files["ics"] = folder / "Family.ics"
@@ -250,6 +260,7 @@ def run(folder: Path) -> int:
         # 1.11: new conversions (each engine bundled and working)
         case([extras["docx"]], "Markdown", name="docx->Markdown (no Office)")
         case([extras["db"]], "XLSX", name="sqlite->XLSX")
+        case([extras["xlsx"]], "SQLite", name="xlsx->SQLite (every sheet)")
         case([extras["csv"]], "SQLite", name="csv->SQLite")
         case([extras["ini"]], "JSON", name="ini->JSON")
         case([extras["ics"]], "CSV", name="ics->CSV")

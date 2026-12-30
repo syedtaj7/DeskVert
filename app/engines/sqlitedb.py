@@ -2,7 +2,8 @@
 
 - xlsx: one sheet per table
 - csv:  one CSV per table, in a new folder
-- db:   the other way: a CSV or TSV table -> a new SQLite database with one table
+- db:   the other way: a CSV or TSV table -> a new SQLite database with one table,
+        and an Excel workbook -> one table per sheet (read without Excel)
 
 The database is opened read-only, without even a lock file: the original can't
 change. Pictures and other binary values are written as "(binary, N bytes)".
@@ -249,29 +250,36 @@ def _q(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-def from_table(src: Path, out: Path, notes: list[str]) -> None:
-    from .data import _read_table
-
-    rows = _read_table(src, notes)
+def _prepare(name: str, rows: list[list[str]]) -> tuple[str, list[str], list[str], list[list[str]], bool]:
+    """(table name, column names, column types, rows of text) for one table; the first row names the columns.
+    The last item says whether some names were empty or repeated."""
     header, body = rows[0], rows[1:]
     width = max(len(r) for r in rows)
     if width > SQLITE_MAX_COLUMNS:
-        raise ConversionError(f"SQLite holds at most {SQLITE_MAX_COLUMNS:,} columns in a table; this file has "
+        raise ConversionError(f"SQLite holds at most {SQLITE_MAX_COLUMNS:,} columns in a table; {name} has "
                               f"{width:,}.")
     cols = column_names(header, width)
     body = [r + [""] * (width - len(r)) for r in body]
     types = [column_type([r[i] for r in body]) for i in range(width)]
-    name = table_name(src.stem)
+    return name, cols, types, body, cols[:len(header)] != header or width > len(header)
 
+
+def write_database(tables: list[tuple[str, list[str], list[str], list[list[str]]]], out: Path) -> None:
+    """Every table into one new database, then read back and compared cell by cell."""
+    total = sum(len(t[3]) for t in tables) or 1
+    done = 0
     # Built in memory and written in one go: no journal files next to it, and no limit on the folder's path.
     con = sqlite3.connect(":memory:")
     try:
-        con.execute(f"CREATE TABLE {_q(name)} ({', '.join(f'{_q(c)} {t}' for c, t in zip(cols, types))})")
-        insert = f"INSERT INTO {_q(name)} VALUES ({', '.join('?' * width)})"
-        step = max(1, len(body) // 50)
-        for start in range(0, len(body), step):
-            con.executemany(insert, [[_cell(v, t) for v, t in zip(r, types)] for r in body[start:start + step]])
-            progress.step(min(start + step, len(body)), len(body))
+        for name, cols, types, body in tables:
+            con.execute(f"CREATE TABLE {_q(name)} ({', '.join(f'{_q(c)} {t}' for c, t in zip(cols, types))})")
+            insert = f"INSERT INTO {_q(name)} VALUES ({', '.join('?' * len(cols))})"
+            step = max(1, total // 50)
+            for start in range(0, len(body), step):
+                chunk = body[start:start + step]
+                con.executemany(insert, [[_cell(v, t) for v, t in zip(r, types)] for r in chunk])
+                done += len(chunk)
+                progress.step(done, total)
         con.commit()
         data = con.serialize()
     except sqlite3.Error as e:
@@ -280,33 +288,95 @@ def from_table(src: Path, out: Path, notes: list[str]) -> None:
         con.close()
     Path(long_path(out)).write_bytes(data)
 
-    # Read the saved file back, as any app would open it, and compare every cell with the CSV.
+    # Read the saved file back, as any app would open it, and compare every cell.
     back = sqlite3.connect(":memory:")
     try:
         back.deserialize(Path(long_path(out)).read_bytes())
         if back.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise VerificationError("the database is damaged")
-        tables = [r[0] for r in back.execute("SELECT name FROM sqlite_master WHERE type='table'")]
-        if tables != [name]:
-            raise VerificationError("the table is missing")
-        info = back.execute(f"PRAGMA table_info({_q(name)})").fetchall()
-        if [(r[1], r[2]) for r in info] != list(zip(cols, types)):
-            raise VerificationError("the columns don't match the table")
-        got = [["" if v is None else str(v) for v in r] for r in back.execute(f"SELECT * FROM {_q(name)}")]
+        names = [r[0] for r in back.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY rowid")]
+        if names != [t[0] for t in tables]:
+            raise VerificationError("a table is missing")
+        for name, cols, types, body in tables:
+            info = back.execute(f"PRAGMA table_info({_q(name)})").fetchall()
+            if [(r[1], r[2]) for r in info] != list(zip(cols, types)):
+                raise VerificationError(f"the columns of {name} don't match")
+            got = [["" if v is None else str(v) for v in r] for r in back.execute(f"SELECT * FROM {_q(name)}")]
+            if got != body:
+                raise VerificationError(f"a value in {name} changed on the way into the database")
     except sqlite3.Error as e:
         raise VerificationError(f"the database can't be read back ({e})") from e
     finally:
         back.close()
-    if got != body:
-        raise VerificationError("a value changed on the way into the database")
 
-    numeric = sum(1 for t in types if t != "TEXT")
-    notes.insert(0, f"Checked: the table {name} with {len(body):,} row{'s' if len(body) != 1 else ''} and "
-                    f"{width:,} column{'s' if width != 1 else ''}, every cell read back from the database.")
+
+def _numbers_note(tables, notes: list[str]) -> None:
+    numeric = sum(1 for t in tables for kind in t[2] if kind != "TEXT")
     if numeric:
         notes.append(f"{numeric:,} column{'s hold' if numeric != 1 else ' holds'} numbers; the rest stay text, "
                      "so values like 007 or 1.50 are kept exactly as written.")
-    if cols[:len(header)] != header or width > len(header):
+
+
+def from_table(src: Path, out: Path, notes: list[str]) -> None:
+    from .data import _read_table
+
+    name, cols, types, body, renamed = _prepare(table_name(src.stem), _read_table(src, notes))
+    write_database([(name, cols, types, body)], out)
+    notes.insert(0, f"Checked: the table {name} with {len(body):,} row{'s' if len(body) != 1 else ''} and "
+                    f"{len(cols):,} column{'s' if len(cols) != 1 else ''}, every cell read back from the database.")
+    _numbers_note([(name, cols, types, body)], notes)
+    if renamed:
+        notes.append("Some column names were empty or repeated, so they were renamed.")
+
+
+def _sheet_rows(ws) -> list[list[str]]:
+    """A sheet's values as text, the way Excel shows them; empty rows and columns at the end left out."""
+    from .data import _cell_text
+
+    rows = [[_cell_text(v) for v in r] for r in ws.iter_rows(values_only=True)]
+    rows = [[re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", v) for v in r] for r in rows]
+    while rows and not any(v.strip() for v in rows[-1]):
+        rows.pop()
+    width = max((i + 1 for r in rows for i, v in enumerate(r) if v != ""), default=0)
+    return [r[:width] for r in rows] if width else []
+
+
+def from_workbook(src: Path, out: Path, notes: list[str]) -> None:
+    """Every sheet of an Excel workbook as its own table (named like the sheet), read without Excel."""
+    from openpyxl import load_workbook
+
+    try:
+        wb = load_workbook(long_path(src), read_only=True, data_only=True)
+    except Exception as e:  # noqa: BLE001 - a damaged or locked workbook
+        raise ConversionError(f"This workbook can't be opened ({e}).") from e
+    try:
+        sheets = [(ws.title, _sheet_rows(ws)) for ws in wb.worksheets]
+    finally:
+        wb.close()
+    kept = [(title, rows) for title, rows in sheets if rows]
+    if not kept:
+        raise ConversionError("Every sheet in this workbook is empty.")
+    used: set[str] = set()
+    tables, renamed = [], False
+    for title, rows in kept:
+        base = table_name(title)
+        name, k = base, 2
+        while name.lower() in used:  # SQLite compares table names without case
+            name, k = f"{base} ({k})", k + 1
+        used.add(name.lower())
+        name, cols, types, body, again = _prepare(name, rows)
+        renamed |= again
+        tables.append((name, cols, types, body))
+    write_database(tables, out)
+    n_rows = sum(len(t[3]) for t in tables)
+    notes.insert(0, f"Checked: {len(tables)} table{'s' if len(tables) != 1 else ''} (one per sheet), "
+                    f"{n_rows:,} row{'s' if n_rows != 1 else ''}, every cell read back from the database.")
+    notes.append("Values are as Excel last calculated them; formulas and formatting aren't kept.")
+    _numbers_note(tables, notes)
+    if len(kept) < len(sheets):
+        empty = len(sheets) - len(kept)
+        notes.append(f"{empty} empty sheet{'s were' if empty != 1 else ' was'} left out.")
+    if renamed:
         notes.append("Some column names were empty or repeated, so they were renamed.")
 
 
@@ -316,6 +386,8 @@ def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
         to_xlsx(sources[0], out, notes)
     elif fmt == "csv":
         to_csvs(sources[0], out, notes)
+    elif fmt == "db" and sources[0].suffix.lower() in (".xlsx", ".xlsm"):
+        from_workbook(sources[0], out, notes)
     elif fmt == "db":
         from_table(sources[0], out, notes)
     else:
