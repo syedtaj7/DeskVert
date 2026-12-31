@@ -301,9 +301,11 @@ def test_csv_to_sqlite_offered_only_for_tables(tmp_path):
         (tmp_path / name).write_text("x,y\n1,2\n", encoding="utf-8")
         offers, _ = offers_for([tmp_path / name], Settings())
         assert "SQLite" in [o.target.label for o in offers], name
-    (tmp_path / "c.json").write_text("[1]", encoding="utf-8")
-    offers, _ = offers_for([tmp_path / "c.json"], Settings())
+    (tmp_path / "c.yaml").write_text("a: 1\n", encoding="utf-8")
+    offers, _ = offers_for([tmp_path / "c.yaml"], Settings())
     assert "SQLite" not in [o.target.label for o in offers]
+
+
 def test_csv_to_markdown_table(tmp_path):
     from app.engines.data import _md_split
 
@@ -384,6 +386,50 @@ def test_workbook_to_sqlite_one_table_per_sheet(tmp_path):
         assert [r[1] for r in con.execute('PRAGMA table_info("ITEMS (2)")')] == ["Name", "column 2", "Name (2)"]
     finally:
         con.close()
+
+
+def test_json_records_to_sqlite(tmp_path):
+    src = tmp_path / "orders.json"
+    src.write_text('{"orders": ['
+                   '{"id": 1, "item": "Tea", "code": "007", "price": 2.5, "qty": "3", "tags": ["hot", "green"]},'
+                   '{"id": 2, "item": "Rice", "code": "012", "price": 12, "qty": "4", "paid": true},'
+                   '{"id": 3, "item": "", "code": null, "price": 1.50, "qty": "5", "big": 123456789012345678901234}'
+                   ']}', encoding="utf-8")
+    res = convert([src], "SQLite")
+    out = res["path"]
+    assert out.name == "orders.db"
+    assert any("the table orders with 3 rows and 8 columns" in n for n in res["notes"])
+    assert any("Nested values" in n for n in res["notes"])
+    con = sqlite3.connect(out)
+    try:
+        assert [(r[1], r[2]) for r in con.execute('PRAGMA table_info("orders")')] == [
+            ("id", "INTEGER"), ("item", "TEXT"), ("code", "TEXT"), ("price", "TEXT"), ("qty", "TEXT"),
+            ("tags", "TEXT"), ("paid", "TEXT"), ("big", "TEXT")]
+        assert con.execute('SELECT * FROM "orders"').fetchall() == [
+            (1, "Tea", "007", "2.5", "3", '["hot", "green"]', None, None),
+            (2, "Rice", "012", "12", "4", None, "true", None),
+            (3, None, None, "1.50", "5", None, None, "123456789012345678901234")]
+    finally:
+        con.close()
+
+
+def test_json_lines_to_sqlite_numbers(tmp_path):
+    src = tmp_path / "events.jsonl"
+    src.write_text('{"n": 1, "score": 0.25}\n{"n": 2, "score": 7}\n\n{"n": 3}\n', encoding="utf-8")
+    out = convert([src], "SQLite")["path"]
+    con = sqlite3.connect(out)
+    try:
+        assert [(r[1], r[2]) for r in con.execute('PRAGMA table_info("events")')] == [
+            ("n", "INTEGER"), ("score", "NUMERIC")]
+        assert con.execute('SELECT * FROM "events"').fetchall() == [(1, 0.25), (2, 7), (3, None)]
+    finally:
+        con.close()
+
+
+def test_json_not_records_to_sqlite(tmp_path):
+    src = tmp_path / "list.json"
+    src.write_text('[1, 2, 3]', encoding="utf-8")
+    convert([src], "SQLite", ok=False)
 
 
 def test_not_a_database(tmp_path):

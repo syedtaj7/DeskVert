@@ -66,4 +66,5 @@
   <url><loc>https://deskvert-website.vercel.app/convert/excel-to-markdown</loc></url>
   <url><loc>https://deskvert-website.vercel.app/convert/csv-to-ics</loc></url>
   <url><loc>https://deskvert-website.vercel.app/convert/excel-to-sqlite</loc></url>
+  <url><loc>https://deskvert-website.vercel.app/convert/json-to-sqlite</loc></url>
 </urlset>

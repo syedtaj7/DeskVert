@@ -132,6 +132,10 @@ def _make_extras(folder: Path) -> dict[str, Path]:
     wb.create_sheet("Staff").append(["Name"])
     wb["Staff"].append(["Asha"])
     wb.save(files["xlsx"])
+    files["orders"] = folder / "Orders.json"  # a list of records (1.18)
+    files["orders"].write_text('[{"id": 1, "item": "Tea", "code": "007", "price": 2.5, "tags": ["hot"]},'
+                                 '{"id": 2, "item": "Rice", "code": "012", "price": 12, "paid": true}]',
+                                 encoding="utf-8")
     files["ini"] = folder / "App.ini"
     files["ini"].write_text("[server]\nhost = example.com\nport = 8080\n", encoding="utf-8")
     files["ics"] = folder / "Family.ics"
@@ -262,6 +266,7 @@ def run(folder: Path) -> int:
         case([extras["db"]], "XLSX", name="sqlite->XLSX")
         case([extras["xlsx"]], "SQLite", name="xlsx->SQLite (every sheet)")
         case([extras["csv"]], "SQLite", name="csv->SQLite")
+        case([extras["orders"]], "SQLite", name="json->SQLite")
         case([extras["ini"]], "JSON", name="ini->JSON")
         case([extras["ics"]], "CSV", name="ics->CSV")
         case([extras["events"]], "Calendar", name="csv->Calendar (ICS)")
