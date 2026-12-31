@@ -6,6 +6,7 @@
 - website/convert/index.html  every conversion page, grouped
 - website/changelog.html      What's new, from CHANGELOG.md
 - website/sitemap.xml         every page
+- website/404.html            the page for a link that goes nowhere
 - the counts on the home page ("N kinds of files. M ways out.")
 
     python tools/make_site_pages.py        (run again after adding conversions or a release)
@@ -160,6 +161,7 @@ HEAD = """<!doctype html>
   <link rel="stylesheet" href="https://unpkg.com/@fontsource-variable/inter@5.2.5/index.css">
   <link rel="stylesheet" href="{up}tactile.css?v=1">
   <script>try {{ const t = localStorage.getItem("deskvert-theme"); if (t) document.documentElement.dataset.theme = t; }} catch (e) {{}}</script>
+  <script src="{up}ga.js" defer></script>
 </head>
 <body class="sub-page">
   <header class="nav">
@@ -219,6 +221,16 @@ def e(s: str) -> str:
 def faq_ld(qas: list[tuple[str, str]]) -> str:
     return json.dumps({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in qas]})
+
+
+def breadcrumb_ld(crumbs: list[tuple[str, str]]) -> str:
+    """The page's place on the site (Deskvert > All conversions > this page), shown by search engines."""
+    return json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i, "name": n, "item": u} for i, (n, u) in enumerate(crumbs, 1)]})
+
+
+def ld_tags(*blocks: str) -> str:
+    return "\n  ".join(f'<script type="application/ld+json">{b}</script>' for b in blocks)
 
 
 def pair_page(src_ext: str, label: str, slug: str, a: str, b: str, data: dict, pages: dict) -> str:
@@ -284,7 +296,8 @@ def pair_page(src_ext: str, label: str, slug: str, a: str, b: str, data: dict, p
       <p class="back"><a href="/convert">All conversions</a> · <a href="{up}">Deskvert home</a></p>
     </section>
 """
-    ld = f'<script type="application/ld+json">{faq_ld(qas)}</script>'
+    ld = ld_tags(faq_ld(qas), breadcrumb_ld([("Deskvert", f"{BASE}/"), ("All conversions", f"{BASE}/convert"),
+                                             (h1.removesuffix(" on Windows"), url)]))
     return HEAD.format(title=e(title), desc=e(desc), url=url, up=up, base=BASE, jsonld=ld) + body + FOOT.format(up=up)
 
 
@@ -315,7 +328,9 @@ def index_page(made: list[tuple[str, str, str]], data: dict, kinds: int, ways: i
     return HEAD.format(title="All conversions: convert any file on Windows, free | Deskvert",
                        desc=f"{kinds} kinds of files in {ws(ways)} ways, offline and free: pictures, PDFs, Office "
                             "documents, video, sound, e-mails, maps and more.", url=f"{BASE}/convert", up=up,
-                       base=BASE, jsonld="") + body + FOOT.format(up=up)
+                       base=BASE, jsonld=ld_tags(breadcrumb_ld([("Deskvert", f"{BASE}/"),
+                                                                ("All conversions", f"{BASE}/convert")]))
+                       ) + body + FOOT.format(up=up)
 
 
 def ws(n: int) -> str:
@@ -379,7 +394,27 @@ def changelog_page(limit: int = 12) -> str:
 """
     return HEAD.format(title="What's new in Deskvert: release notes", desc="Every Deskvert release, newest first: new "
                        "conversions, browser features and fixes.", url=f"{BASE}/changelog", up=up, base=BASE,
-                       jsonld="") + body + FOOT.format(up=up)
+                       jsonld=ld_tags(breadcrumb_ld([("Deskvert", f"{BASE}/"), ("What's new", f"{BASE}/changelog")]))
+                       ) + body + FOOT.format(up=up)
+
+
+def notfound_page() -> str:
+    up = "/"
+    body = f"""
+    <section class="page-hero">
+      <p class="eyebrow">Page not found</p>
+      <h1>This page isn't here</h1>
+      <p class="lead">The link may be old or mistyped. Every conversion is on one page, and the app itself is one
+      download away.</p>
+      {DOWNLOAD.format(up=up)}
+    </section>
+    <section class="page-body">
+      <p class="back"><a href="/convert">All conversions</a> · <a href="/changelog">What's new</a> · <a href="{up}">Deskvert home</a></p>
+    </section>
+"""
+    return HEAD.format(title="Page not found | Deskvert", desc="This page isn't here. See every way Deskvert converts "
+                       "files, or download it for Windows.", url=f"{BASE}/", up=up, base=BASE,
+                       jsonld='<meta name="robots" content="noindex">') + body + FOOT.format(up=up)
 
 
 def main() -> None:
@@ -410,6 +445,7 @@ def main() -> None:
         {ext.lstrip("."): {"to": d["formats"], "tools": d["tools"], "pages": links.get(ext.lstrip("."), {})}
          for ext, d in data.items()}, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     (SITE / "changelog.html").write_text(changelog_page(), encoding="utf-8")
+    (SITE / "404.html").write_text(notfound_page(), encoding="utf-8")
 
     urls = [f"{BASE}/", f"{BASE}/convert", f"{BASE}/changelog"] + [f"{BASE}/convert/{s}" for s, _a, _b in made]
     (SITE / "sitemap.xml").write_text(
