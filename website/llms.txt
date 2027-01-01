@@ -1,0 +1,15 @@
+# Deskvert
+
+> Deskvert is a free, open-source (AGPL-3.0) file converter for Windows 10 and 11. It lives in the tray: select files in File Explorer or on the Desktop, tap Ctrl + Shift, and pick a format. Files are converted on the PC, checked after converting, and never uploaded.
+
+- Download (installer and portable zip): https://github.com/syedtaj7/DeskVert/releases/latest
+- Also on winget: `winget install Syedtaj7.Deskvert`
+- Source code and issues: https://github.com/syedtaj7/DeskVert
+- Privacy: https://github.com/syedtaj7/DeskVert/blob/main/PRIVACY.md
+
+## Pages
+
+- [Home](https://deskvert-website.vercel.app/): what Deskvert does and how it works
+- [All conversions](https://deskvert-website.vercel.app/convert): every conversion page, grouped by file type
+- [What's new](https://deskvert-website.vercel.app/changelog): release notes
+- [Sitemap](https://deskvert-website.vercel.app/sitemap.xml): every page
