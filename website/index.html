@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Deskvert: free file converter for Windows. Select, tap Ctrl + Shift, pick a format</title>
-  <meta name="description" content="Deskvert converts files right where they are. Select files, tap Ctrl + Shift and pick a format: HEIC to JPG, compress PDFs, Word to PDF, video stills and more. Free, open source, offline.">
+  <title>Deskvert: free, offline file converter for Windows</title>
+  <meta name="description" content="Convert files right where they are: select, tap Ctrl + Shift, pick a format. HEIC to JPG, compress PDFs, Word to PDF and more. Free, open source, offline.">
   <meta name="keywords" content="file converter, HEIC to JPG, compress PDF, Word to PDF, image converter, Windows, free, open source, offline converter">
   <meta name="theme-color" content="#1b1b1a" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#eeeae1" media="(prefers-color-scheme: light)">
@@ -59,6 +59,7 @@
     try { const t = localStorage.getItem("deskvert-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
     try { if (localStorage.getItem("deskvert-motion") === "off") document.documentElement.dataset.motion = "off"; } catch (e) {}
   </script>
+  <script src="/ga.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the content</a>
@@ -312,7 +313,7 @@
       <h2 class="statement reveal">Your originals<br>are <em>never</em> touched.</h2>
       <div class="promises">
         <div class="promise reveal"><i class="ph ph-folder-simple-lock" aria-hidden="true"></i><h3>Made off to the side</h3><p>Results are built in a private folder; only a file that passed its checks is moved next to the original.</p></div>
-        <div class="promise reveal"><i class="ph ph-cloud-slash" aria-hidden="true"></i><h3>Nothing is uploaded</h3><p>No account, no analytics. Your files are converted on your PC. <a href="https://github.com/syedtaj7/DeskVert/blob/main/PRIVACY.md">What goes online</a></p></div>
+        <div class="promise reveal"><i class="ph ph-cloud-slash" aria-hidden="true"></i><h3>Nothing is uploaded</h3><p>No account, and no analytics in the app. Your files are converted on your PC. <a href="https://github.com/syedtaj7/DeskVert/blob/main/PRIVACY.md">What goes online</a></p></div>
         <div class="promise reveal"><i class="ph ph-lock-key" aria-hidden="true"></i><h3>Office runs locked down</h3><p>Documents open read-only with macros off, in a hidden copy that closes when done.</p></div>
         <div class="promise reveal"><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i><h3>Undo in one click</h3><p>The result card has Undo: new files go to the Recycle Bin.</p></div>
       </div>

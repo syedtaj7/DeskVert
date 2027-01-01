@@ -1,6 +1,7 @@
 # Privacy
 
-**Deskvert has no account, no analytics and no telemetry.** Your files are converted on your PC and never uploaded.
+**The Deskvert app has no account, no analytics and no telemetry.** Your files are converted on your PC and never
+uploaded.
 
 ## When Deskvert goes online
 
@@ -24,3 +25,11 @@ folders hidden), and you decide whether to post it.
 - **Reading a browser selection:** Deskvert copies the selection (as you would with Ctrl + C), reads it, and puts
   your clipboard back exactly as it was.
 - **Uninstalling** removes the app, its settings and its logs.
+
+## The website
+
+The website, [deskvert-website.vercel.app](https://deskvert-website.vercel.app/), uses Google Analytics to count
+visits: which pages are read, roughly which country and kind of device visitors come from, which site or search
+sent them, and clicks on Download. Google Analytics sets its own cookies for that. It doesn't load at all when your
+browser sends Do Not Track or Global Privacy Control. The website never sees your files, and the app doesn't use
+Google Analytics.
