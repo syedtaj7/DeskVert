@@ -6,6 +6,10 @@
   the table, ready to open in any browser, e-mail or put on an intranet. The header stays in view while you scroll,
   columns of numbers line up on the right, it follows light or dark mode and prints cleanly. Every cell is escaped,
   so text like `<b>` shows as written, and every cell is read back from the page before it's saved.
+- **JSON to SQLite:** a JSON list of records (or a JSON Lines file, one record per line) becomes a SQLite database
+  (.db) with one table named after the file and a column for every field. A column holds numbers only when every
+  value in it is a JSON number that reads back exactly, so text like `"007"` stays text; true and false, and
+  nested lists and objects, are kept as text. Every value is read back from the new database before it's saved.
 - **Excel to SQLite:** an Excel workbook becomes one SQLite database (.db) with a table for every sheet, named
   like the sheet, each sheet's first row naming its columns. Values come as Excel last calculated them, columns
   of numbers become numbers while `007` and `1.50` stay as written, and empty sheets are left out. Every cell of
