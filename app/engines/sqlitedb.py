@@ -3,7 +3,8 @@
 - xlsx: one sheet per table
 - csv:  one CSV per table, in a new folder
 - db:   the other way: a CSV or TSV table -> a new SQLite database with one table,
-        and an Excel workbook -> one table per sheet (read without Excel)
+        an Excel workbook -> one table per sheet (read without Excel), and a JSON
+        list of records (or JSON Lines) -> one table
 
 The database is opened read-only, without even a lock file: the original can't
 change. Pictures and other binary values are written as "(binary, N bytes)".
@@ -329,6 +330,39 @@ def from_table(src: Path, out: Path, notes: list[str]) -> None:
         notes.append("Some column names were empty or repeated, so they were renamed.")
 
 
+def from_records(src: Path, out: Path, notes: list[str]) -> None:
+    """A JSON list of records (or JSON Lines, one record per line) as one table named after the file."""
+    from decimal import Decimal
+
+    from .data import _json_cell_text, _json_table, _load_structured
+
+    _text, data = _load_structured(src, notes)
+    raw = _json_table(data)
+    rows = [[_json_cell_text(v) for v in r] for r in raw]
+    if len(rows) < 2:
+        raise ConversionError("This JSON has no records to put in a table.")
+    name, cols, types, body, renamed = _prepare(table_name(src.stem), rows)
+    # A column holds numbers only when every value in it was a JSON number: "42" written as text stays text.
+    for i, kind in enumerate(types):
+        if kind != "TEXT" and any(v is not None and (isinstance(v, bool) or not isinstance(v, (int, Decimal)))
+                                  for v in (r[i] if i < len(r) else None for r in raw[1:])):
+            types[i] = "TEXT"
+    write_database([(name, cols, types, body)], out)
+    notes.insert(0, f"Checked: the table {name} with {len(body):,} row{'s' if len(body) != 1 else ''} and "
+                    f"{len(cols):,} column{'s' if len(cols) != 1 else ''}, every value read back from the "
+                    "database.")
+    _numbers_note([(name, cols, types, body)], notes)
+    nested = any(isinstance(v, (dict, list)) for r in raw[1:] for v in r)
+    if nested:
+        notes.append("Nested values (lists and objects) are kept as JSON text in their cell.")
+    if any(isinstance(v, bool) for r in raw[1:] for v in r):
+        notes.append("true and false are stored as the words true and false.")
+    if any(v == "" for r in raw[1:] for v in r):
+        notes.append("Empty text values are stored as empty cells (NULL), the same as missing ones.")
+    if renamed:
+        notes.append("Some field names were empty or repeated, so they were renamed.")
+
+
 def _sheet_rows(ws) -> list[list[str]]:
     """A sheet's values as text, the way Excel shows them; empty rows and columns at the end left out."""
     from .data import _cell_text
@@ -388,6 +422,8 @@ def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
         to_csvs(sources[0], out, notes)
     elif fmt == "db" and sources[0].suffix.lower() in (".xlsx", ".xlsm"):
         from_workbook(sources[0], out, notes)
+    elif fmt == "db" and sources[0].suffix.lower() in (".json", ".jsonl", ".ndjson"):
+        from_records(sources[0], out, notes)
     elif fmt == "db":
         from_table(sources[0], out, notes)
     else:

@@ -852,6 +852,12 @@ def data_offers(files: list[Path], excel_installed: bool) -> list[Offer]:
         offers.append(_offer(DATA_CSV, "table", [
             "Works with a list of records. Nested values are kept as JSON text in their cell."], [], jsons))
         offers.append(_offer(DATA_XLSX, "Excel workbook", ["Works with a list of records."], [], jsons))
+    records = jsons + [p for p in other if kinds[p] == "jsonl"]
+    if records:
+        offers.append(_offer(SQLITE_DB, "database table", [
+            "Works with a list of records: one table named after the file, a column for every field.",
+            "Numbers stay numbers; text like \"007\" stays text. Nested values are kept as JSON text."], [], records))
+    if jsons:
         offers.append(_offer(DATA_TIDY, "easy to read", ["Re-indents the JSON. The data is unchanged."], [], jsons))
         offers.append(_offer(DATA_MINIFY, "smallest", ["Removes spaces and line breaks. The data is unchanged."],
                              [], jsons))
