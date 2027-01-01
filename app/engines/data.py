@@ -17,6 +17,8 @@
 - vCard contacts (.vcf, also old phones' quoted-printable) <-> CSV / Excel.
 - md:     CSV / TSV / the first sheet of a workbook -> a Markdown table (GitHub style), cells
           escaped so they read exactly as written; columns of numbers aligned right.
+- html:   CSV / TSV / the first sheet of a workbook -> one web page with the table (opens in any
+          browser, prints well, light or dark); every cell escaped and read back.
 
 Every output is read back and compared with the source.
 """
@@ -24,6 +26,7 @@ Every output is read back and compared with the source.
 from __future__ import annotations
 
 import csv
+import html
 import io
 import json
 import re
@@ -1030,6 +1033,112 @@ def to_markdown(src: Path, out: Path, notes: list[str]) -> None:
         notes.append("Columns of numbers are aligned right.")
 
 
+# ---------------------------------------------------------------- html
+
+HTML_PAGE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="Deskvert">
+<title>@TITLE@</title>
+<style>
+body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 24px; color: #1b1b1f; background: #fff; }
+h1 { font-size: 18px; margin: 0 0 12px; }
+.wrap { overflow: auto; max-height: calc(100vh - 96px); border: 1px solid #d9d9e0; border-radius: 8px; }
+table { border-collapse: collapse; min-width: 100%; }
+th, td { padding: 6px 10px; border-bottom: 1px solid #ececf1; text-align: left; vertical-align: top; white-space: pre-wrap; }
+th { position: sticky; top: 0; background: #f4f4f7; font-weight: 600; }
+tbody tr:nth-child(even) td { background: #fafafc; }
+.n { text-align: right; font-variant-numeric: tabular-nums; }
+@media (prefers-color-scheme: dark) {
+  body { background: #17171a; color: #e8e8ed; }
+  .wrap { border-color: #34343b; }
+  th { background: #232328; }
+  th, td { border-color: #2a2a30; }
+  tbody tr:nth-child(even) td { background: #1c1c20; }
+}
+@media print { .wrap { max-height: none; overflow: visible; border: 0; } th { position: static; } }
+</style>
+</head>
+<body>
+<h1>@TITLE@</h1>
+<div class="wrap"><table>
+<thead><tr>@HEAD@</tr></thead>
+<tbody>
+@BODY@
+</tbody>
+</table></div>
+</body>
+</html>
+"""
+
+
+class _TableReader:
+    """The cells of the page's table, read back the way a browser reads them."""
+
+    def __init__(self, text: str) -> None:
+        from html.parser import HTMLParser
+
+        rows: list[list[str]] = []
+        cell: list[str] | None = None
+
+        class Reader(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                nonlocal cell
+                if tag == "tr":
+                    rows.append([])
+                elif tag in ("td", "th"):
+                    cell = []
+
+            def handle_endtag(self, tag):
+                nonlocal cell
+                if tag in ("td", "th") and cell is not None:
+                    rows[-1].append("".join(cell))
+                    cell = None
+
+            def handle_data(self, data):
+                if cell is not None:
+                    cell.append(data)
+
+        reader = Reader(convert_charrefs=True)
+        reader.feed(text)
+        reader.close()
+        self.rows = rows
+
+
+def to_html(src: Path, out: Path, notes: list[str]) -> None:
+    if src.suffix.lower() in (".xlsx", ".xlsm"):
+        rows = [[_cell_text(v) for v in r] for r in _xlsx_rows(src)]
+        notes.append("The first sheet, with values as Excel last calculated them.")
+    else:
+        rows = _read_table(src, notes)
+    width = max(len(r) for r in rows)
+    rows = [[v.replace("\r\n", "\n").replace("\r", "\n") for v in r] + [""] * (width - len(r)) for r in rows]
+    right = [bool(filled) and all(MD_NUMBER.fullmatch(v) for v in filled)
+             for filled in ([r[i].strip() for r in rows[1:] if r[i].strip()] for i in range(width))]
+
+    def cells(r: list[str], tag: str) -> str:
+        return "".join(f'<{tag} class="n">{html.escape(v)}</{tag}>' if a else f"<{tag}>{html.escape(v)}</{tag}>"
+                       for v, a in zip(r, right))
+
+    page = (HTML_PAGE.replace("@TITLE@", html.escape(src.stem))
+            .replace("@HEAD@", cells(rows[0], "th"))
+            .replace("@BODY@", "\n".join(f"<tr>{cells(r, 'td')}</tr>" for r in rows[1:])))
+    Path(long_path(out)).write_text(page, encoding="utf-8", newline="\n")
+
+    back = _TableReader(Path(long_path(out)).read_text(encoding="utf-8")).rows
+    if len(back) != len(rows):
+        raise VerificationError("the page's table has a different number of rows")
+    if back != rows:
+        raise VerificationError("a cell changed on the way to the web page")
+    notes.insert(0, f"Checked: {_n(len(rows) - 1, 'row')} × {_n(width, 'column')}, every cell read back from the page.")
+    notes.append("One web page with nothing to install: it opens in any browser, keeps the header in view while "
+                 "you scroll, and prints cleanly.")
+    if any(right):
+        notes.append("Columns of numbers are aligned right.")
+
+
 def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
     notes: list[str] = []
     src = sources[0]
@@ -1058,6 +1167,8 @@ def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
         table_to_vcard(src, out, notes)
     elif fmt == "md":
         to_markdown(src, out, notes)
+    elif fmt == "html":
+        to_html(src, out, notes)
     elif fmt == "jsonl":
         to_jsonl(src, out, notes)
     elif fmt == "csv":

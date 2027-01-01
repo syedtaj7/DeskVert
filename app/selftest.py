@@ -232,6 +232,7 @@ def run(folder: Path) -> int:
             case([zipped], "Extract", name="zip->Extract")
         case([extras["csv"]], "XLSX")
         case([extras["csv"]], "Markdown", name="csv->Markdown table")
+        case([extras["csv"]], "HTML", name="csv->HTML table")
         case([extras["json"]], "Tidy")
         case([extras["md"]], "PDF")
         case([extras["scan"]], "Read text")

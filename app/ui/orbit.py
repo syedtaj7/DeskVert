@@ -163,6 +163,7 @@ BLURBS = {
     "data.tidy": "Indented and easy to read",
     "data.minify": "Smallest, without spaces",
     "data.md": "A table for READMEs and notes",
+    "data.html": "The table as a web page",
     "textdoc.pdf": "A clean A4 document",
     "textdoc.html": "A web page",
     "textdoc.docx": "Edit it in Word",
