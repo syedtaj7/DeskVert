@@ -1,7 +1,7 @@
 // Google Analytics 4 for the Deskvert website. Only the website: the app itself sends nothing (see PRIVACY.md).
 // ID is the Measurement ID of the website's GA4 web data stream (it starts with G-). Left empty, nothing loads.
 (function () {
-  var ID = "";
+  var ID = "G-TB6EX98N1V";
   var HOST = "deskvert-website.vercel.app"; // count the live site only, not Vercel previews or a local copy
   if (!/^G-[A-Z0-9]+$/.test(ID) || location.hostname !== HOST) return;
   if (navigator.globalPrivacyControl || navigator.doNotTrack === "1" || window.doNotTrack === "1") return;
