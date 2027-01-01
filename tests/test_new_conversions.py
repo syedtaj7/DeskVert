@@ -1014,7 +1014,7 @@ def test_csv_to_html_table(tmp_path):
     src.write_text('Item,Price,Note\r\n'
                    'Tea,2.50,"<b>not bold</b> & ""quoted"""\r\n'
                    'Rice,12,"two\r\nlines"\r\n'
-                   'Salt,,  spaced  \r\n', encoding="utf-8")
+                   'Salt,,  spaced  \r\n', encoding="utf-8", newline="")  # no second \r on Windows
     res = convert([src], "HTML")
     out = res["path"]
     assert out.name == "Prices & stock.html"
