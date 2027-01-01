@@ -304,6 +304,7 @@ DATA_CSV = Target("data.csv", "CSV", ".csv")
 DATA_TIDY = Target("data.tidy", "Tidy", ".json", suffix=" (tidy)")
 DATA_MINIFY = Target("data.minify", "Minify", ".json", suffix=" (min)")
 DATA_MD = Target("data.md", "Markdown", ".md")
+DATA_HTML = Target("data.html", "HTML", ".html")
 
 TEXT_PDF = Target("textdoc.pdf", "PDF", ".pdf")
 TEXT_HTML = Target("textdoc.html", "HTML", ".html")
@@ -591,6 +592,8 @@ def sheet_offers(files: list[Path]) -> list[Offer]:
             _offer(DATA_XML, "records", ["The first sheet; the first row names the fields."], [], books),
             _offer(DATA_MD, "table", ["The first sheet as a Markdown table, values as Excel last calculated "
                                       "them; the first row is the header."], [], books),
+            _offer(DATA_HTML, "web page table", ["The first sheet as a table in one web page, values as Excel last "
+                                                 "calculated them; opens in any browser."], [], books),
             _offer(SQLITE_DB, "every sheet a table", [
                 "One table per sheet, named like the sheet; each sheet's first row names the columns.",
                 "Columns of numbers become numbers; values like 007 or 1.50 stay exactly as written."], [], books)]
@@ -805,6 +808,9 @@ def data_offers(files: list[Path], excel_installed: bool) -> list[Offer]:
             "Columns of numbers become numbers; values like 007 or 1.50 stay exactly as written."], [], tables))
         offers.append(_offer(DATA_MD, "table", [
             "A Markdown table for READMEs, GitHub, Notion or Obsidian; the first row is the header.",
+            "Every cell reads exactly as written; columns of numbers line up on the right."], [], tables))
+        offers.append(_offer(DATA_HTML, "web page table", [
+            "One web page with the table: opens in any browser, the header stays in view, and it prints cleanly.",
             "Every cell reads exactly as written; columns of numbers line up on the right."], [], tables))
         from .engines.geo import csv_columns
 

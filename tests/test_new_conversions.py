@@ -1051,3 +1051,42 @@ def test_pictures_to_pdf_ignore_a_leftover_pikepdf(tmp_path, monkeypatch):
     Image.new("RGB", (300, 200), "teal").save(src)
     res = convert([src], "PDF")
     assert res["path"].read_bytes()[:5] == b"%PDF-"
+
+
+def test_csv_to_html_table(tmp_path):
+    from app.engines.data import _TableReader
+
+    src = tmp_path / "Prices & stock.csv"
+    src.write_text('Item,Price,Note\r\n'
+                   'Tea,2.50,"<b>not bold</b> & ""quoted"""\r\n'
+                   'Rice,12,"two\r\nlines"\r\n'
+                   'Salt,,  spaced  \r\n', encoding="utf-8", newline="")  # no second \r on Windows
+    res = convert([src], "HTML")
+    out = res["path"]
+    assert out.name == "Prices & stock.html"
+    assert any("3 rows × 3 columns" in n for n in res["notes"])
+    page = out.read_text(encoding="utf-8")
+    assert "<title>Prices &amp; stock</title>" in page
+    assert "<b>" not in page and "&lt;b&gt;not bold&lt;/b&gt; &amp; &quot;quoted&quot;" in page
+    assert '<th class="n">Price</th>' in page and '<td class="n">2.50</td>' in page
+    assert _TableReader(page).rows == [["Item", "Price", "Note"], ["Tea", "2.50", '<b>not bold</b> & "quoted"'],
+                                       ["Rice", "12", "two\nlines"], ["Salt", "", "  spaced  "]]
+
+
+def test_excel_to_html_table(tmp_path):
+    from openpyxl import Workbook
+
+    from app.engines.data import _TableReader
+
+    book = tmp_path / "Sales.xlsx"
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Month", "Total"])
+    ws.append(["Jan", 1200.0])
+    ws.append(["Feb", 950.5])
+    wb.create_sheet("Other").append(["not", "used"])
+    wb.save(book)
+    res = convert([book], "HTML")
+    assert any("first sheet" in n for n in res["notes"])
+    assert _TableReader(res["path"].read_text(encoding="utf-8")).rows == [
+        ["Month", "Total"], ["Jan", "1200"], ["Feb", "950.5"]]

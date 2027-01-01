@@ -63,6 +63,7 @@ PAIRS = [
     (".azw3", "EPUB", "azw3-to-epub", "AZW3", "EPUB"), (".azw3", "PDF", "azw3-to-pdf", "AZW3", "PDF"),
     (".mov", "GIF", "mov-to-gif", "MOV", "GIF"), (".csv", "SQLite", "csv-to-sqlite", "CSV", "SQLite"),
     (".srt", "TXT", "srt-to-txt", "SRT", "text"),
+    (".csv", "HTML", "csv-to-html", "CSV", "HTML"), (".xlsx", "HTML", "excel-to-html", "Excel", "HTML"),
     (".csv", "Markdown", "csv-to-markdown", "CSV", "Markdown"),
     (".xlsx", "Markdown", "excel-to-markdown", "Excel", "Markdown"),
     (".csv", "Calendar", "csv-to-ics", "CSV", "ICS"), (".xlsx", "SQLite", "excel-to-sqlite", "Excel", "SQLite"),
@@ -91,6 +92,7 @@ ABOUT = {  # one plain line about each format named on a page
     "AZW3": "the Kindle book format (books without DRM)",
     "SQLite": "a whole database in one file, which SQL tools, Python and many apps open",
     "ICS": "the calendar file Google Calendar, Outlook and Apple Calendar import",
+    "HTML": "a web page that opens in any browser, with nothing to install",
     "text": "plain text you can paste anywhere", "a smaller PDF": "the same PDF in a smaller file",
 }
 
