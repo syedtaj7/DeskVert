@@ -64,6 +64,7 @@ PAIRS = [
     (".mov", "GIF", "mov-to-gif", "MOV", "GIF"), (".csv", "SQLite", "csv-to-sqlite", "CSV", "SQLite"),
     (".srt", "TXT", "srt-to-txt", "SRT", "text"),
     (".csv", "HTML", "csv-to-html", "CSV", "HTML"), (".xlsx", "HTML", "excel-to-html", "Excel", "HTML"),
+    (".vcf", "JSON", "vcard-to-json", "vCard", "JSON"),
     (".csv", "Markdown", "csv-to-markdown", "CSV", "Markdown"),
     (".xlsx", "Markdown", "excel-to-markdown", "Excel", "Markdown"),
     (".csv", "Calendar", "csv-to-ics", "CSV", "ICS"), (".xlsx", "SQLite", "excel-to-sqlite", "Excel", "SQLite"),
@@ -93,6 +94,7 @@ ABOUT = {  # one plain line about each format named on a page
     "SQLite": "a whole database in one file, which SQL tools, Python and many apps open",
     "ICS": "the calendar file Google Calendar, Outlook and Apple Calendar import",
     "HTML": "a web page that opens in any browser, with nothing to install",
+    "vCard": "the contacts file (.vcf) phones, Outlook and Google Contacts export",
     "text": "plain text you can paste anywhere", "a smaller PDF": "the same PDF in a smaller file",
 }
 

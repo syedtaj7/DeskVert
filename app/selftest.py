@@ -136,6 +136,10 @@ def _make_extras(folder: Path) -> dict[str, Path]:
     files["orders"].write_text('[{"id": 1, "item": "Tea", "code": "007", "price": 2.5, "tags": ["hot"]},'
                                  '{"id": 2, "item": "Rice", "code": "012", "price": 12, "paid": true}]',
                                  encoding="utf-8")
+    files["vcf"] = folder / "Friends.vcf"  # two contacts (1.18)
+    files["vcf"].write_text("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Asha Rao\r\nN:Rao;Asha;;;\r\nTEL:+91 98765 43210\r\n"
+                            "EMAIL:asha@example.com\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Dev Shah\r\n"
+                            "TEL:020 7946 0000\r\nORG:Shah & Co\r\nEND:VCARD\r\n", encoding="utf-8", newline="")
     files["ini"] = folder / "App.ini"
     files["ini"].write_text("[server]\nhost = example.com\nport = 8080\n", encoding="utf-8")
     files["ics"] = folder / "Family.ics"
@@ -268,6 +272,7 @@ def run(folder: Path) -> int:
         case([extras["xlsx"]], "SQLite", name="xlsx->SQLite (every sheet)")
         case([extras["csv"]], "SQLite", name="csv->SQLite")
         case([extras["orders"]], "SQLite", name="json->SQLite")
+        case([extras["vcf"]], "JSON", name="vcf->JSON contacts")
         case([extras["ini"]], "JSON", name="ini->JSON")
         case([extras["ics"]], "CSV", name="ics->CSV")
         case([extras["events"]], "Calendar", name="csv->Calendar (ICS)")

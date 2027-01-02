@@ -14,7 +14,8 @@
 - tsv / csv: CSV <-> TSV.
 - Excel workbooks (read without Excel): the first sheet as records, or every
   sheet as its own CSV ("sheets").
-- vCard contacts (.vcf, also old phones' quoted-printable) <-> CSV / Excel.
+- vCard contacts (.vcf, also old phones' quoted-printable) <-> CSV / Excel, and -> JSON
+  (one object per contact, phones and emails as lists).
 - md:     CSV / TSV / the first sheet of a workbook -> a Markdown table (GitHub style), cells
           escaped so they read exactly as written; columns of numbers aligned right.
 - html:   CSV / TSV / the first sheet of a workbook -> one web page with the table (opens in any
@@ -675,6 +676,44 @@ def vcard_to_table(src: Path, out: Path, fmt: str, notes: list[str]) -> None:
     notes.insert(0, f"Checked: {_n(len(cards), 'contact')}, names, phones and emails included.")
 
 
+VCARD_JSON_KEYS = (("Name", "name"), ("First name", "firstName"), ("Last name", "lastName"), ("Phone", "phones"),
+                   ("Email", "emails"), ("Organization", "organization"), ("Title", "title"), ("Address", "address"),
+                   ("Birthday", "birthday"), ("Website", "website"), ("Note", "note"))
+
+
+def vcard_records(cards: list[dict]) -> list[dict]:
+    """One object per contact, in the file's order; fields a contact doesn't have are left out."""
+    records = []
+    for c in cards:
+        rec = {}
+        for field, key in VCARD_JSON_KEYS:
+            v = c.get(field)
+            if v:  # an empty string or an empty list of phones
+                rec[key] = list(v) if isinstance(v, list) else v
+        records.append(rec)
+    return records
+
+
+def vcard_to_json(src: Path, out: Path, notes: list[str]) -> None:
+    cards = read_vcards(_read_text(src, notes))
+    records = vcard_records(cards)
+    Path(long_path(out)).write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+                                    newline="\n")
+    back = json.loads(Path(long_path(out)).read_text(encoding="utf-8"))
+    if back != records:
+        raise VerificationError("the JSON doesn't match the contacts")
+    for c, rec in zip(cards, back):  # every value of every contact is there, exactly
+        for field, key in VCARD_JSON_KEYS:
+            if (c.get(field) or None) != (rec.get(key) or None):
+                raise VerificationError(f"{field.lower()} of {c.get('Name') or 'a contact'} changed")
+    phones = sum(len(c["Phone"]) for c in cards)
+    emails = sum(len(c["Email"]) for c in cards)
+    notes.insert(0, f"Checked: {_n(len(cards), 'contact')} with {_n(phones, 'phone number')} and "
+                    f"{_n(emails, 'email address')}, every value read back from the JSON.")
+    notes.append("One object per contact; phones and emails are lists, and fields a contact doesn't have are "
+                 "left out.")
+
+
 def table_to_vcard(src: Path, out: Path, notes: list[str]) -> None:
     rows = _read_table(src, notes) if src.suffix.lower() in (".csv", ".tsv") else \
         [["" if v is None else str(v) for v in r] for r in _xlsx_rows(src)]
@@ -1163,6 +1202,8 @@ def convert(sources: list[Path], out: Path, fmt: str, opts: dict) -> list[str]:
         sheets_to_csv(src, out, notes)
     elif fmt in ("vcsv", "vxlsx"):
         vcard_to_table(src, out, fmt[1:], notes)
+    elif fmt == "vjson":
+        vcard_to_json(src, out, notes)
     elif fmt == "vcf":
         table_to_vcard(src, out, notes)
     elif fmt == "md":

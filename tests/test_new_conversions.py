@@ -1090,3 +1090,19 @@ def test_excel_to_html_table(tmp_path):
     assert any("first sheet" in n for n in res["notes"])
     assert _TableReader(res["path"].read_text(encoding="utf-8")).rows == [
         ["Month", "Total"], ["Jan", "1200"], ["Feb", "950.5"]]
+
+
+def test_vcard_to_json(tmp_path):
+    src = tmp_path / "contacts.vcf"
+    src.write_bytes("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Asha Rao\r\nN:Rao;Asha;;;\r\nTEL;TYPE=CELL:+91 98765 43210\r\n"
+                    "TEL;TYPE=WORK:040 1234 5678\r\nEMAIL:asha@example.com\r\nNOTE:Met at the fair\\, 2026\\nCall back\r\n"
+                    "END:VCARD\r\nBEGIN:VCARD\r\nVERSION:2.1\r\nN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=C3=89lodie;=\r\n"
+                    "Martin;;;\r\nORG:Shah & Co;Sales\r\nEND:VCARD\r\n".encode("utf-8"))
+    res = convert([src], "JSON")
+    out = res["path"]
+    assert out.name == "contacts.json"
+    assert any("2 contacts with 2 phone numbers and 1 email address" in n for n in res["notes"])
+    assert json.loads(out.read_text(encoding="utf-8")) == [
+        {"name": "Asha Rao", "firstName": "Asha", "lastName": "Rao", "phones": ["+91 98765 43210", "040 1234 5678"],
+         "emails": ["asha@example.com"], "note": "Met at the fair, 2026\nCall back"},
+        {"name": "Martin \u00c9lodie", "firstName": "Martin", "lastName": "\u00c9lodie", "organization": "Shah & Co, Sales"}]

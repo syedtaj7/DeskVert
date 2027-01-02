@@ -87,6 +87,7 @@ BLURBS = {
     "data.vcf": "Contacts for phones and Outlook",
     "data.vcsv": "Contacts as a table",
     "data.vxlsx": "Contacts in Excel",
+    "data.vjson": "Contacts as JSON, for apps and scripts",
     "subtitle.ass": "Styled subtitles (Aegisub)",
     "subtitle.sami": "SAMI subtitles for older players",
     "subtitle.ttml": "TTML for broadcast and streaming",
