@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Contacts to JSON:** a vCard file (.vcf, as phones, Outlook and Google Contacts export) becomes a JSON list with
+  one object per contact: name, first and last name, phones and emails as lists, company, title, address,
+  birthday, website and note. Fields a contact doesn't have are left out, old phones' quoted-printable names are
+  decoded, and every value is read back from the JSON before it's saved.
 - **Tables to web pages:** a CSV or TSV file, or the first sheet of an Excel workbook, becomes one HTML page with
   the table, ready to open in any browser, e-mail or put on an intranet. The header stays in view while you scroll,
   columns of numbers line up on the right, it follows light or dark mode and prints cleanly. Every cell is escaped,

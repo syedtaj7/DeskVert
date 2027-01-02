@@ -225,6 +225,7 @@ DATA_SHEETS = Target("data.sheets", "CSV per sheet", "", folder="sheets")
 DATA_VCF = Target("data.vcf", "vCard", ".vcf")
 DATA_VCSV = Target("data.vcsv", "CSV", ".csv")
 DATA_VXLSX = Target("data.vxlsx", "XLSX", ".xlsx")
+DATA_VJSON = Target("data.vjson", "JSON", ".json")
 FONT_WOFF = Target("font.woff", "WOFF", ".woff")
 FONT_WOFF2 = Target("font.woff2", "WOFF2", ".woff2")
 FONT_SFNT = Target("font.sfnt", "TTF / OTF", "*")
@@ -790,6 +791,9 @@ def data_offers(files: list[Path], excel_installed: bool) -> list[Offer]:
         offers.append(_offer(DATA_VCSV, "contacts table", ["Names, phones, emails, company and more."], [], vcards))
         offers.append(_offer(DATA_VXLSX, "contacts in Excel", ["Names, phones, emails, company and more."], [],
                              vcards))
+        offers.append(_offer(DATA_VJSON, "contacts as JSON", [
+            "One object per contact (name, phones, emails, company...), for apps, scripts and other tools."],
+            [], vcards))
     structured = other + jsons + tables
     for t, cap in ((DATA_TOML, "settings file"), (DATA_XML, "same data")):
         srcs = [p for p in structured if kinds[p] != t.fmt]
